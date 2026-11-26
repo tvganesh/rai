@@ -54,7 +54,10 @@ The data has traps that are easy to fall into with plain SQL. The compiler handl
 - Rates are **recalculated from counts** when several values are combined (e.g. SC + ST).
 - Age bands overlap, so only one age band is used unless Age group is in "by". Year defaults to the latest.
 - The right table is **picked automatically** from the four PLFS tables.
-- Labour and school numbers can be combined **by State or Area only**, each side keeping its own
+- **Region** (North, Central, East, North East, West, South, following India's Zonal Councils) is joined
+  from the State table at query time. Counts are added up across each region's states and rates are
+  recalculated from them. Region works for labour numbers, school numbers, and comparisons of the two.
+- Labour and school numbers can be combined **by State, Area or Region only**, each side keeping its own
   filters. Both years are shown, because the sources don't overlap in time.
 
 Each result lists the defaults it used as notes under the title.
@@ -63,7 +66,7 @@ Each result lists the defaults it used as notes under the title.
 
 ```sh
 .venv/bin/python query_builder/model_check.py   # check semantic_model.json against the data
-.venv/bin/python -m pytest                       # 64 tests (43 run without the data)
+.venv/bin/python -m pytest                       # 72 tests (48 run without the data)
 ```
 
 The server runs the model check at startup and won't start if the model has errors: a formula that

@@ -23,6 +23,18 @@ REF = os.path.join(HERE, "ref")
 
 # ---------------------------------------------------------------- state reference
 UNION_TERRITORIES = {1, 4, 7, 25, 31, 34, 35, 37}   # status as of 2024 (J&K and Ladakh became UTs in 2019)
+
+# Regions follow India's Zonal Councils (States Reorganisation Act, 1956, as amended). Sikkim is in the
+# North Eastern Council; Andaman & Nicobar and Lakshadweep are special invitees of the Southern Council.
+REGIONS = {
+    "North": [1, 2, 3, 4, 6, 7, 8, 37],          # J&K, HP, Punjab, Chandigarh, Haryana, Delhi, Rajasthan, Ladakh
+    "Central": [5, 9, 22, 23],                   # Uttarakhand, UP, Chhattisgarh, MP
+    "East": [10, 19, 20, 21],                    # Bihar, West Bengal, Jharkhand, Odisha
+    "North East": [11, 12, 13, 14, 15, 16, 17, 18],
+    "West": [24, 25, 27, 30],                    # Gujarat, DNH & DD, Maharashtra, Goa
+    "South": [28, 29, 31, 32, 33, 34, 35, 36],   # AP, Karnataka, Lakshadweep, Kerala, TN, Puducherry, A&N, Telangana
+}
+REGION_OF = {code: region for region, codes in REGIONS.items() for code in codes}
 CANONICAL_FIX = {"Puducherry": "Puducherry", "Delhi": "Delhi"}
 PLFS_SPLIT_25 = {"D&D": "Daman & Diu", "D&N": "Dadra & Nagar Haveli"}  # separate in PLFS, merged UT in UDISE
 
@@ -154,10 +166,10 @@ def load(con):
     dims, name_map = build_state_tables()
     con.execute("""CREATE TABLE dim_state (
         state_code SMALLINT PRIMARY KEY, state_name VARCHAR NOT NULL, plfs_state_names VARCHAR,
-        udise_state_name VARCHAR, is_union_territory BOOLEAN, in_plfs BOOLEAN, in_udise BOOLEAN)""")
-    con.executemany("INSERT INTO dim_state VALUES (?,?,?,?,?,?,?)",
+        udise_state_name VARCHAR, is_union_territory BOOLEAN, in_plfs BOOLEAN, in_udise BOOLEAN, region VARCHAR)""")
+    con.executemany("INSERT INTO dim_state VALUES (?,?,?,?,?,?,?,?)",
                     [(d["state_code"], d["state_name"], "; ".join(d["plfs_state_names"]) or None, d["udise_state_name"],
-                      d["is_union_territory"], d["in_plfs"], d["in_udise"]) for d in dims])
+                      d["is_union_territory"], d["in_plfs"], d["in_udise"], REGION_OF.get(d["state_code"])) for d in dims])
     con.execute("CREATE TABLE state_name_map (source VARCHAR, source_state_name VARCHAR, state_code SMALLINT, state_name VARCHAR)")
     con.executemany("INSERT INTO state_name_map VALUES (?,?,?,?)", name_map)
 
@@ -284,6 +296,9 @@ def checks(con):
         check(f"{t}: every row has a state_name", unmapped == 0, f"{unmapped} unmapped")
         orphan = con.execute(f"SELECT count(*) FROM {t} WHERE state_code NOT IN (SELECT state_code FROM dim_state)").fetchone()[0]
         check(f"{t}: every state_code exists in dim_state", orphan == 0)
+
+    missing = con.execute("SELECT string_agg(state_name, ', ') FROM dim_state WHERE state_code <> 0 AND region IS NULL").fetchone()[0]
+    check("every state has a region", missing is None, missing or "6 regions")
 
     cols = con.execute("""SELECT table_name, column_name FROM information_schema.columns
                           WHERE column_name <> lower(column_name) OR regexp_matches(column_name, '[^a-z0-9_]')""").fetchall()

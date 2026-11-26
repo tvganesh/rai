@@ -114,3 +114,32 @@ def test_every_example_returns_rows(model, run):
     for ex in model["examples"]:
         rows, _ = run(ex["spec"])
         assert rows, ex["title"]
+
+
+# ------------------------------------------------------------ region
+def test_regions_add_up_to_india(run):
+    by_region, _ = run(spec(show=["population"], by=["region"]))
+    india, _ = run(spec(show=["population"]))
+    assert len(by_region) == 6
+    assert sum(r["population"] for r in by_region) == pytest.approx(india[0]["population"], rel=0.005)
+
+
+def test_region_rate_matches_a_hand_written_join(run, con):
+    rows, _ = run(spec(show=["unemployment_rate"], by=["region"], filters={"age_group": ["15-29"]}))
+    got = {r["region"]: r["unemployment_rate"] for r in rows}
+    want = dict(ref(con, """
+        SELECT d.region, round(100.0 * sum(p.unemployed) / sum(p.labour_force), 2)
+        FROM plfs_state p JOIN dim_state d ON d.state_code = p.state_code
+        WHERE p.state_code <> 0 AND p.year = '2023-24' AND p.age_group = '15-29' AND p.sector = 'All'
+          AND p.sex = 'All' AND p.social_group = 'All'
+        GROUP BY d.region"""))
+    assert got == want
+    assert got["South"] == pytest.approx(16.21, abs=TOL)
+
+
+def test_region_school_totals_match_their_states(run, con):
+    rows, _ = run(spec(show=["enrolment", "teachers"], filters={"region": ["South"]}))
+    (enrol, teach), = ref(con, """
+        SELECT sum(u.enrolment_total), sum(u.teachers_total) FROM udise_state u JOIN dim_state d USING (state_code)
+        WHERE d.region = 'South' AND u.state_code <> 0 AND u.sector = 'All' AND u.management = 'All' AND u.school_type = 'All'""")
+    assert rows[0]["enrolment"] == enrol and rows[0]["teachers"] == teach

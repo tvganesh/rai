@@ -29,7 +29,7 @@ schoolstatemanagfementtype.csv
 ```sh
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
-.venv/bin/python warehouse/build_duckdb.py        # build warehouse/rai.duckdb (~3 s, runs 34 checks)
+.venv/bin/python warehouse/build_duckdb.py        # build warehouse/rai.duckdb (~3 s, runs 35 checks)
 .venv/bin/python query_builder/export_data.py     # export Parquet files for the app
 .venv/bin/python query_builder/server.py          # open the question builder at http://127.0.0.1:8765
 ```

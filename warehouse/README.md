@@ -8,7 +8,7 @@ Every table and column name is **lowercase snake_case**.
 ```sh
 cd RAI
 python3 -m venv .venv && .venv/bin/pip install duckdb     # once
-.venv/bin/python warehouse/build_duckdb.py                # ~3 s; rebuilds rai.duckdb and runs 34 checks
+.venv/bin/python warehouse/build_duckdb.py                # ~3 s; rebuilds rai.duckdb and runs 35 checks
 ```
 
 The build fails (exit code 1) if any check fails: row counts, unique keys, unmapped states,
@@ -56,7 +56,14 @@ territories (Daman & Diu, Dadra & Nagar Haveli). UDISE reports them as one merge
 ### `dim_state`
 
 `state_code`, `state_name`, `plfs_state_names`, `udise_state_name`, `is_union_territory` (2024 status),
-`in_plfs`, `in_udise`. Code 0 is India. Ladakh (37) is UDISE only. Code 26 does not exist.
+`in_plfs`, `in_udise`, `region`. Code 0 is India (no region). Ladakh (37) is UDISE only. Code 26 does not exist.
+
+`region` follows India's Zonal Councils: North (J&K, Himachal Pradesh, Punjab, Chandigarh, Haryana, Delhi,
+Rajasthan, Ladakh), Central (Uttarakhand, Uttar Pradesh, Chhattisgarh, Madhya Pradesh), East (Bihar,
+West Bengal, Jharkhand, Odisha), North East (the eight north-eastern states, including Sikkim), West (Gujarat,
+Dadra & Nagar Haveli and Daman & Diu, Maharashtra, Goa) and South (Andhra Pradesh, Karnataka, Kerala,
+Tamil Nadu, Telangana, Puducherry, plus Andaman & Nicobar and Lakshadweep, which are special invitees of
+the Southern Council). To add up by region, join on `state_code` and sum the counts of rows with `state_code <> 0`.
 
 ### Column renames
 

@@ -78,6 +78,24 @@
     "West Bengal"
    ]
   },
+  "region": {
+   "plfs": [
+    "North",
+    "Central",
+    "East",
+    "North East",
+    "West",
+    "South"
+   ],
+   "udise": [
+    "North",
+    "Central",
+    "East",
+    "North East",
+    "West",
+    "South"
+   ]
+  },
   "year": {
    "plfs": [
     "1999-00",

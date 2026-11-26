@@ -124,7 +124,7 @@ def test_cross_source_without_breakdown(comp):
     (spec(by=["state"]), "Drag a number into Show"),
     (spec(show=["enrolment"], by=["sex"]), "Sex isn't available for schools data"),
     (spec(show=["lfpr", "teachers"], by=["education"]), "Education isn't available for schools data"),
-    (spec(show=["lfpr", "teachers"], by=["year"]), "can only be compared by State or Area, not Year"),
+    (spec(show=["lfpr", "teachers"], by=["year"]), "can only be compared by State, Area or Region, not Year"),
     (spec(show=["no_such_number"]), "Unknown number"),
     (spec(show=["lfpr"], by=["colour"]), "Unknown category"),
     (spec(show=["lfpr"], filters={"sex": ["X"]}), "Unknown Sex value"),
@@ -157,7 +157,7 @@ def test_school_numbers_unavailable_when_split_by_sex(comp):
 def test_cross_source_availability(comp):
     a = comp.availability(spec(show=["unemployment_rate", "pupil_teacher_ratio"]))
     assert "isn't available for schools data" in a["by"]["education"]
-    assert "can only be compared by State or Area" in a["by"]["year"]
+    assert "can only be compared by State, Area or Region" in a["by"]["year"]
     assert a["by"]["state"] is None and a["by"]["sector"] is None
     assert a["for"]["education"] is None  # a filter can apply to the labour side only
 
@@ -189,5 +189,44 @@ def test_condition_ops_from_model(make_compiler):
 
 def test_cross_source_dimensions_from_model(make_compiler):
     c = make_compiler(lambda m: m["rules"]["cross_source"]["dimensions"].pop("sector"))
-    with pytest.raises(SpecError, match="only be compared by State, not Area"):
+    with pytest.raises(SpecError, match="only be compared by State or Region, not Area"):
         c.compile(spec(show=["lfpr", "teachers"], by=["sector"]))
+
+
+# ------------------------------------------------------------ region (a lookup category joined from dim_state)
+LOOKUP_JOIN = "JOIN (SELECT state_code, region FROM dim_state) lk_region USING (state_code)"
+
+
+def test_region_joins_the_state_table_and_sums_states(comp):
+    out = comp.compile(spec(show=["unemployment_rate"], by=["region"]))
+    sql = out["sql"]
+    assert out["sources"][0]["table"] == "plfs_state"
+    assert LOOKUP_JOIN in sql
+    assert "state_code <> 0" in sql and "state_code = 0" not in sql
+    assert "GROUP BY region" in sql
+    assert any("added up across its states" in n for n in out["notes"])
+    assert "Figures are for all of India." not in out["notes"]
+
+
+def test_region_filter(comp):
+    sql = comp.compile(spec(show=["enrolment"], filters={"region": ["South"]}))["sql"]
+    assert "FROM udise_state" in sql and LOOKUP_JOIN in sql
+    assert "region = 'South'" in sql and "state_code <> 0" in sql
+
+
+def test_region_with_state_and_education(comp):
+    out = comp.compile(spec(show=["lfpr"], by=["region", "state"], filters={"education": ["Middle"]}))
+    assert out["sources"][0]["table"] == "plfs_state_education"
+    assert "GROUP BY region, state_name" in out["sql"]
+
+
+def test_cross_source_by_region(comp):
+    sql = comp.compile(spec(show=["unemployment_rate", "pupil_teacher_ratio"], by=["region"]))["sql"]
+    plfs_part, udise_part = sql.split("udise AS (", 1)
+    assert LOOKUP_JOIN in plfs_part and LOOKUP_JOIN in udise_part
+    assert "FROM plfs FULL JOIN udise USING (region)" in sql
+
+
+def test_region_is_available_for_both_sources(comp):
+    a = comp.availability(spec(show=["unemployment_rate", "pupil_teacher_ratio"]))
+    assert a["by"]["region"] is None and a["for"]["region"] is None

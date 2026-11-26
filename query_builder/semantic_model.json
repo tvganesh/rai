@@ -37,6 +37,9 @@
         },
         "sector": {
           "key": "sector"
+        },
+        "region": {
+          "key": "region"
         }
       },
       "year_note": "Labour data is from {plfs} and school data from {udise}; the sources have no year in common."
@@ -125,6 +128,37 @@
       "leaf_sql": "state_code <> 0",
       "description": "State or union territory. When State is not used, figures are for all of India.",
       "by_phrase": "state"
+    },
+    "region": {
+      "label": "Region",
+      "column": "region",
+      "sources": [
+        "plfs",
+        "udise"
+      ],
+      "lookup": {
+        "table": "dim_state",
+        "key": "state_code",
+        "via": "state"
+      },
+      "order": [
+        "North",
+        "Central",
+        "East",
+        "North East",
+        "West",
+        "South"
+      ],
+      "by_phrase": "region",
+      "phrases": {
+        "North": "northern India",
+        "Central": "central India",
+        "East": "eastern India",
+        "North East": "north-eastern India",
+        "West": "western India",
+        "South": "southern India"
+      },
+      "description": "Groups of states, following India's Zonal Councils: North, Central, East, North East, West, South. Counts are added up across each region's states and rates recalculated from them. Sikkim is in North East; Andaman & Nicobar and Lakshadweep are in South."
     },
     "year": {
       "label": "Year",
@@ -487,6 +521,24 @@
           "dir": "desc"
         },
         "top": 10
+      }
+    },
+    {
+      "title": "Youth unemployment by region, women vs men",
+      "spec": {
+        "show": [
+          "unemployment_rate"
+        ],
+        "by": [
+          "region",
+          "sex"
+        ],
+        "filters": {
+          "age_group": [
+            "15-29"
+          ]
+        },
+        "conditions": []
       }
     },
     {

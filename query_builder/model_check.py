@@ -82,6 +82,31 @@ def check_model(model, con):
             if sid not in sources:
                 err(f"dimension {did}: unknown source {sid}")
                 continue
+            if d.get("lookup"):
+                lk = d["lookup"]
+                via = lk.get("via")
+                if lk.get("table") not in tables:
+                    err(f"dimension {did}: lookup table {lk.get('table')} not found")
+                    continue
+                if not {lk.get("key"), d["column"]} <= cols[lk["table"]]:
+                    err(f"dimension {did}: lookup table {lk['table']} needs columns {lk.get('key')} and {d['column']}")
+                    continue
+                if via not in dims:
+                    err(f"dimension {did}: lookup 'via' dimension {via!r} is unknown")
+                    continue
+                via_tabs = [t["name"] for t in sources[sid]["tables"] if via in t["dims"]]
+                if not via_tabs:
+                    err(f"dimension {did}: no {sid} table has {via}, which the lookup needs")
+                for t in via_tabs:
+                    if t in tables and lk["key"] not in cols[t]:
+                        err(f"dimension {did}: {t} has no {lk['key']} column for the lookup")
+                vals = {r[0] for r in con.execute(f"SELECT DISTINCT {d['column']} FROM {lk['table']} WHERE {d['column']} IS NOT NULL").fetchall()}
+                seen_values |= vals
+                if d.get("order"):
+                    missing = sorted(str(v) for v in vals - set(d["order"]))
+                    if missing:
+                        warn(f"dimension {did}: values not in 'order' (they sort last): {missing[:5]}")
+                continue
             tabs = [t["name"] for t in sources[sid]["tables"] if did in t["dims"]]
             if not tabs:
                 err(f"dimension {did}: no {sid} table lists it")

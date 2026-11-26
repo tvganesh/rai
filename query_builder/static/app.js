@@ -111,7 +111,8 @@ function addTo(zone, kind, id, from = null) {
   setSpec(base);
   if (zone === "for") {
     requestAnimationFrame(() => {
-      const chip = kind === "dim" ? $(`#zone-for .chip[data-id="${id}"]`) : $$("#zone-for .chip[data-cond]").pop();
+      // a category already in 'by' keeps its chip there; pick its values from that chip
+      const chip = kind === "dim" ? ($(`#zone-for .chip[data-id="${id}"]`) || $(`#zone-by .chip[data-id="${id}"]`)) : $$("#zone-for .chip[data-cond]").pop();
       if (chip) kind === "dim" ? openValues(id, chip) : openCondition(+chip.dataset.cond, chip);
     });
   }
@@ -275,9 +276,12 @@ function describe(s) {
       if (sv.length) {
         if (areaWord) { t(`${areaWord} areas`, "q-f"); t(" of "); }
         t(sv.length <= 3 ? joinWords(sv) : `${sv.length} selected states`, "q-f");
+      } else if (f("region").length) {
+        if (areaWord) { t(areaWord, "q-f"); t(" "); }
+        t(joinWords(f("region").map(v => ph("region", v))), "q-f");
       } else {
         if (areaWord) { t(areaWord, "q-f"); t(" "); }
-        t("India", "q-d", "All of India. Drag State into 'by' or 'for' to look at states.");
+        t("India", "q-d", "All of India. Drag State or Region into 'by' or 'for' to look at parts of India.");
       }
     } else if (areaWord) { t(" in "); t(`${areaWord} areas`, "q-f"); }
   };

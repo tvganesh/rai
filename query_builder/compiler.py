@@ -15,6 +15,8 @@ Every rule comes from the model (semantic_model.json):
   * a dimension that is broken down excludes its total row
   * measures are formulas over counts, so combining several filter values recomputes rates
   * the smallest table holding every needed dimension is chosen (tables are listed smallest first)
+  * a lookup dimension (e.g. region) is joined from its lookup table; its 'via' dimension (state) is then
+    summed over its leaf rows instead of using the total row
   * sources combine only on the dimensions in rules.cross_source, each side keeping its own filters
 
 check() is the single place that decides whether fields can be combined; the UI asks the server
@@ -82,6 +84,21 @@ class Compiler:
                 return t
         raise SpecError(f"No {self.source_label(source).lower()} table has all of: "
                         + ", ".join(self.dims[d]["label"] for d in sorted(needed)))
+
+    def lookups(self, used):
+        return [d for d in used if self.dims[d].get("lookup")]
+
+    def route(self, used):
+        """Dimensions a table must hold: a lookup dimension (region) needs its 'via' dimension (state)."""
+        return {self.dims[d]["lookup"]["via"] if self.dims[d].get("lookup") else d for d in used}
+
+    def from_clause(self, table, used, indent=""):
+        sql = f"FROM {table}"
+        for d in self.lookups(used):
+            lk = self.dims[d]["lookup"]
+            sql += (f"\n{indent}JOIN (SELECT {lk['key']}, {self.dims[d]['column']} FROM {lk['table']}) lk_{d}"
+                    f" USING ({lk['key']})")
+        return sql
 
     @staticmethod
     def _parts(spec):
@@ -197,7 +214,10 @@ class Compiler:
     def where_for(self, source, table, by, filters, notes, prefix=""):
         where, totals = [], []
         year_used = None
-        for dim in table["dims"]:
+        used = list(by) + [d for d in filters if d not in by]
+        lookups = self.lookups(used)
+        via_used = {self.dims[d]["lookup"]["via"]: d for d in lookups}
+        for dim in list(table["dims"]) + lookups:
             d = self.dims[dim]
             col = d["column"]
             vals = filters.get(dim)
@@ -222,6 +242,10 @@ class Compiler:
                     notes.append(f"{prefix}{d['label']}: {' + '.join(vals)} combined (rates recalculated from counts).")
                 if d.get("kind") == "time":
                     year_used = vals[0] if len(vals) == 1 else "several years"
+            elif total_sql and dim in via_used:
+                where.append(d.get("leaf_sql") or f"{col} <> {lit(d['total']['value'])}")
+                notes.append(f"{prefix}{self.dims[via_used[dim]]['label']}: added up across its states "
+                             f"(rates recalculated from counts).")
             elif total_sql:
                 where.append(total_sql)
                 if dim != "state":
@@ -234,7 +258,7 @@ class Compiler:
                 where.append(f"{col} = {lit(d['default'])}")
                 label = d.get("value_labels", {}).get(d["default"], d["default"])
                 notes.append(f"{prefix}{d['label']}: {label} (default).")
-        if "state" in table["dims"] and "state" not in by and "state" not in filters:
+        if "state" in table["dims"] and "state" not in by and "state" not in filters and "state" not in via_used:
             notes.append(f"{prefix}Figures are for all of India.")
         if totals:
             notes.append(f"{prefix}Not split, totals used: {', '.join(totals)}.")
@@ -279,7 +303,8 @@ class Compiler:
     def _single(self, s, notes, used_sources):
         source = s["sources"][0]
         filters = self.source_filters(source, s["filters"])
-        table = self.pick_table(source, set(s["by"]) | set(filters))
+        used = list(s["by"]) + [d for d in filters if d not in s["by"]]
+        table = self.pick_table(source, self.route(used))
         where, year_used = self.where_for(source, table, s["by"], filters, notes)
         used_sources.append(dict(source=source, label=self.m["sources"][source]["long_label"],
                                  table=table["name"], year=year_used))
@@ -292,7 +317,7 @@ class Compiler:
             alias = ident(self.measure_label(mid))
             select.append(f"{self._round(self.meas[mid]['sql'], mid)} AS {alias}")
             aliases[mid] = alias
-        sql = "SELECT " + ",\n       ".join(select) + f"\nFROM {table['name']}"
+        sql = "SELECT " + ",\n       ".join(select) + "\n" + self.from_clause(table["name"], used)
         if where:
             sql += "\nWHERE " + "\n  AND ".join(where)
         if s["by"]:
@@ -309,12 +334,13 @@ class Compiler:
         for source in s["sources"]:
             prefix = f"{self.source_label(source)}: "
             filters = self.source_filters(source, s["filters"], notes, prefix)
-            table = self.pick_table(source, set(keys) | set(filters))
+            used = list(keys) + [d for d in filters if d not in keys]
+            table = self.pick_table(source, self.route(used))
             where, year_used = self.where_for(source, table, keys, filters, notes, prefix)
             used_sources.append(dict(source=source, label=self.m["sources"][source]["long_label"],
                                      table=table["name"], year=year_used))
             sel = list(key_cols) + [f"{self.meas[m]['sql']} AS {m}" for m in s["show"] if self.meas[m]["source"] == source]
-            cte = f"{source} AS (\n  SELECT " + ", ".join(sel) + f"\n  FROM {table['name']}"
+            cte = f"{source} AS (\n  SELECT " + ", ".join(sel) + "\n  " + self.from_clause(table["name"], used, "  ")
             if where:
                 cte += "\n  WHERE " + "\n    AND ".join(where)
             if key_cols:
@@ -358,14 +384,18 @@ def discover_values(con, model):
     for dim, d in model["dimensions"].items():
         values[dim] = {}
         for source in d["sources"]:
-            tables = [t for t in model["sources"][source]["tables"] if dim in t["dims"]]
-            if not tables:
-                continue
             col = d["column"]
-            where = ""
-            if "total" in d:
-                where = "WHERE " + (d.get("leaf_sql") or f"{col} <> {lit(d['total']['value'])}")
-            rows = [r[0] for r in con.execute(f"SELECT DISTINCT {col} FROM {tables[-1]['name']} {where}").fetchall()]
+            if d.get("lookup"):
+                sql = f"SELECT DISTINCT {col} FROM {d['lookup']['table']} WHERE {col} IS NOT NULL"
+            else:
+                tables = [t for t in model["sources"][source]["tables"] if dim in t["dims"]]
+                if not tables:
+                    continue
+                where = ""
+                if "total" in d:
+                    where = "WHERE " + (d.get("leaf_sql") or f"{col} <> {lit(d['total']['value'])}")
+                sql = f"SELECT DISTINCT {col} FROM {tables[-1]['name']} {where}"
+            rows = [r[0] for r in con.execute(sql).fetchall()]
             order = d.get("order")
             if order:
                 rows.sort(key=lambda v: (order.index(v) if v in order else len(order), str(v)))
