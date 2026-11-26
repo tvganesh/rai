@@ -1,0 +1,26 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      # The CSVs aren't in the repository, so tests that need the data are skipped here.
+      # Run the full suite locally with: .venv/bin/python -m pytest
+      - name: Run tests
+        run: python -m pytest -rs
+
+      - name: Check the UI script parses
+        run: node --check query_builder/static/app.js

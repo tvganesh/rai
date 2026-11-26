@@ -2,63 +2,34 @@
 """Local server for the RAI query builder prototype.
 
 Usage (from RAI/):  .venv/bin/python query_builder/server.py [--port 8765] [--no-browser]
-Then open http://127.0.0.1:8765
+Then open the address it prints (http://127.0.0.1:8765, or the next free port).
 
 Endpoints:
   GET  /api/model   semantic model + available values for every category
-  POST /api/query   {spec} -> {sql, columns, rows, notes, sources, elapsed_ms}
+  POST /api/query   {spec} -> {sql, columns, rows, notes, sources, elapsed_ms, available}
+                    (on a question that can't run yet: {error, kind, available})
 Everything else is served from ./static.
 """
-import argparse, json, os, threading, time, webbrowser
+import argparse, json, os, sys, threading, time, webbrowser
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
-import duckdb
-from compiler import Compiler, SpecError, load_model
+from compiler import Compiler, SpecError, discover_values, load_model
+from model_check import check_model, open_db
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.join(HERE, "data")
 STATIC = os.path.join(HERE, "static")
-
-
-def open_db():
-    con = duckdb.connect(":memory:")
-    for fn in sorted(os.listdir(DATA)):
-        if fn.endswith(".parquet"):
-            name = fn[:-8]
-            path = os.path.join(DATA, fn).replace("'", "''")
-            con.execute(f"CREATE VIEW {name} AS SELECT * FROM read_parquet('{path}')")
-    return con
-
-
-def discover_values(con, model):
-    """Distinct non-total values of every dimension, per source, in display order."""
-    values, latest = {}, {}
-    for dim, d in model["dimensions"].items():
-        values[dim] = {}
-        for source in d["sources"]:
-            tables = [t for t in model["sources"][source]["tables"] if dim in t["dims"]]
-            table = tables[-1]["name"]
-            col = d["column"]
-            where = ""
-            if "total" in d:
-                where = "WHERE " + (d.get("leaf_sql") or f"{col} <> 'All'")
-            rows = [r[0] for r in con.execute(f"SELECT DISTINCT {col} FROM {table} {where}").fetchall()]
-            order = d.get("order")
-            if order:
-                rows.sort(key=lambda v: order.index(v) if v in order else len(order))
-            else:
-                rows.sort()
-            values[dim][source] = rows
-    for source, s in model["sources"].items():
-        t = s["tables"][0]["name"]
-        latest[source] = con.execute(f"SELECT year FROM {t} ORDER BY year_start DESC LIMIT 1").fetchone()[0]
-    return values, latest
 
 
 class App:
     def __init__(self):
         self.model = load_model()
         self.con = open_db()
-        self.lock = threading.Lock()
+        errors, warnings = check_model(self.model, self.con)
+        for w in warnings:
+            print(f"  [model warning] {w}", flush=True)
+        if errors:
+            for e in errors:
+                print(f"  [model error] {e}", flush=True)
+            sys.exit("semantic_model.json has errors; fix them and start again.")
         self.values, self.latest = discover_values(self.con, self.model)
         self.compiler = Compiler(self.model, self.values, self.latest)
 
@@ -66,12 +37,13 @@ class App:
         return dict(model=self.model, values=self.values, latest_year=self.latest)
 
     def query(self, spec):
+        available = self.compiler.availability(spec)
         out = self.compiler.compile(spec)
         t0 = time.perf_counter()
-        cur = self.con.cursor()
-        rows = cur.execute(out["sql"]).fetchall()
+        rows = self.con.cursor().execute(out["sql"]).fetchall()
         out["elapsed_ms"] = round((time.perf_counter() - t0) * 1000, 1)
         out["rows"] = [list(r) for r in rows]
+        out["available"] = available
         return out
 
 
@@ -82,8 +54,7 @@ class Handler(SimpleHTTPRequestHandler):
         super().__init__(*a, directory=STATIC, **kw)
 
     def log_message(self, fmt, *args):
-        if "/api/" in (args[0] if args else ""):
-            super().log_message(fmt, *args)
+        pass
 
     def send_json(self, obj, status=200):
         body = json.dumps(obj, default=str).encode()
@@ -107,14 +78,21 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         if self.path != "/api/query":
             return self.send_json({"error": "Not found"}, 404)
+        spec = {}
         try:
             n = int(self.headers.get("Content-Length", 0))
             spec = json.loads(self.rfile.read(n) or b"{}")
             return self.send_json(self.app.query(spec))
         except SpecError as e:
-            return self.send_json({"error": str(e), "kind": "spec"}, 400)
+            return self.send_json({"error": str(e), "kind": "spec", "available": self._available(spec)}, 400)
         except Exception as e:  # show the problem in the UI instead of failing silently
-            return self.send_json({"error": f"Query failed: {e}", "kind": "server"}, 500)
+            return self.send_json({"error": f"Query failed: {e}", "kind": "server", "available": self._available(spec)}, 500)
+
+    def _available(self, spec):
+        try:
+            return self.app.compiler.availability(spec)
+        except Exception:
+            return None
 
 
 def main():
@@ -133,7 +111,7 @@ def main():
     if srv is None:
         raise SystemExit(f"No free port between {args.port} and {args.port + 19}.")
     url = f"http://127.0.0.1:{port}"
-    print(f"RAI query builder running at {url}  (Ctrl+C to stop)")
+    print(f"RAI query builder running at {url}  (Ctrl+C to stop)", flush=True)
     if not args.no_browser:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
     try:

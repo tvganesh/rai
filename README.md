@@ -35,6 +35,8 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
 Open `docs/RAI_Data_Catalog.html` in a browser for the data catalog.
+
+Tests: `.venv/bin/pip install -r requirements-dev.txt` once, then `.venv/bin/python -m pytest`.
 Each folder's README has the details.
 
 ## Rebuilding the catalog

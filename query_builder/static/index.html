@@ -41,10 +41,18 @@
   <main class="workspace">
     <section class="builder" aria-label="Question">
       <div class="question" id="question">
-        <div class="q-label">Your question</div>
+        <div class="q-head">
+          <div class="q-label">Your question</div>
+          <button type="button" class="btn ghost small" id="sqlToggle" aria-pressed="false" aria-controls="qSqlWrap">Show SQL</button>
+        </div>
         <p class="q-text" id="qText"></p>
         <p class="q-more" id="qMore"></p>
         <p class="q-key" id="qKey" hidden><span class="q q-m">number</span> <span class="q q-b">breakdown</span> <span class="q q-f">your filter or condition</span> <span class="q q-d">filled in for you (hover to see why)</span></p>
+        <div class="q-sql" id="qSqlWrap" hidden>
+          <div class="q-sql-head"><span>SQL built from your question. It updates as you drag.</span>
+            <button type="button" class="btn ghost small" id="copySql2">Copy SQL</button></div>
+          <pre id="qSql"></pre>
+        </div>
       </div>
       <div class="slot" data-zone="show">
         <div class="slot-label"><b>Show</b><span>numbers</span></div>
@@ -91,7 +99,10 @@
         </div>
       </div>
       <div class="res-body">
-        <div class="pane" data-pane="chart"><div id="chartMeasureWrap" hidden><label class="ctl">Chart <select id="chartMeasure"></select></label></div><div id="chart"></div></div>
+        <div class="pane" data-pane="chart"><div class="chart-tools"><label class="ctl" id="chartMeasureWrap" hidden>Chart <select id="chartMeasure"></select></label>
+          <label class="ctl" id="barColourWrap" hidden>Colours <select id="barColour">
+            <option value="auto">Automatic</option><option value="category">By category</option>
+            <option value="value">By value (light to dark)</option><option value="single">One colour</option></select></label></div><div id="chart"></div></div>
         <div class="pane" data-pane="table" hidden><div class="table-wrap" id="table"></div></div>
         <div class="pane" data-pane="sql" hidden>
           <p class="sql-help">The SQL this question runs. You can copy it into DuckDB.</p>

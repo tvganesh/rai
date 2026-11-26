@@ -1,0 +1,161 @@
+{
+ "values": {
+  "state": {
+   "plfs": [
+    "Andaman & Nicobar Islands",
+    "Andhra Pradesh",
+    "Arunachal Pradesh",
+    "Assam",
+    "Bihar",
+    "Chandigarh",
+    "Chhattisgarh",
+    "Dadra & Nagar Haveli",
+    "Daman & Diu",
+    "Delhi",
+    "Goa",
+    "Gujarat",
+    "Haryana",
+    "Himachal Pradesh",
+    "Jammu & Kashmir",
+    "Jharkhand",
+    "Karnataka",
+    "Kerala",
+    "Lakshadweep",
+    "Madhya Pradesh",
+    "Maharashtra",
+    "Manipur",
+    "Meghalaya",
+    "Mizoram",
+    "Nagaland",
+    "Odisha",
+    "Puducherry",
+    "Punjab",
+    "Rajasthan",
+    "Sikkim",
+    "Tamil Nadu",
+    "Telangana",
+    "Tripura",
+    "Uttar Pradesh",
+    "Uttarakhand",
+    "West Bengal"
+   ],
+   "udise": [
+    "Andaman & Nicobar Islands",
+    "Andhra Pradesh",
+    "Arunachal Pradesh",
+    "Assam",
+    "Bihar",
+    "Chandigarh",
+    "Chhattisgarh",
+    "Dadra & Nagar Haveli and Daman & Diu",
+    "Delhi",
+    "Goa",
+    "Gujarat",
+    "Haryana",
+    "Himachal Pradesh",
+    "Jammu & Kashmir",
+    "Jharkhand",
+    "Karnataka",
+    "Kerala",
+    "Ladakh",
+    "Lakshadweep",
+    "Madhya Pradesh",
+    "Maharashtra",
+    "Manipur",
+    "Meghalaya",
+    "Mizoram",
+    "Nagaland",
+    "Odisha",
+    "Puducherry",
+    "Punjab",
+    "Rajasthan",
+    "Sikkim",
+    "Tamil Nadu",
+    "Telangana",
+    "Tripura",
+    "Uttar Pradesh",
+    "Uttarakhand",
+    "West Bengal"
+   ]
+  },
+  "year": {
+   "plfs": [
+    "1999-00",
+    "2004-05",
+    "2011-12",
+    "2017-18",
+    "2018-19",
+    "2019-20",
+    "2020-21",
+    "2021-22",
+    "2022-23",
+    "2023-24"
+   ],
+   "udise": [
+    "2024-25"
+   ]
+  },
+  "sector": {
+   "plfs": [
+    "Rural",
+    "Urban"
+   ],
+   "udise": [
+    "Rural",
+    "Urban"
+   ]
+  },
+  "sex": {
+   "plfs": [
+    "Female",
+    "Male"
+   ]
+  },
+  "social_group": {
+   "plfs": [
+    "SC",
+    "ST",
+    "OBC",
+    "General"
+   ]
+  },
+  "age_group": {
+   "plfs": [
+    "15+",
+    "15-29",
+    "15-59",
+    "15-64",
+    "All"
+   ]
+  },
+  "education": {
+   "plfs": [
+    "Not Literate",
+    "Literate up to Primary",
+    "Middle",
+    "Secondary/Higher Secondary",
+    "Graduate and Above"
+   ]
+  },
+  "management": {
+   "udise": [
+    "State Government",
+    "Central Government",
+    "Government Aided",
+    "Private Unaided",
+    "Others"
+   ]
+  },
+  "school_type": {
+   "udise": [
+    "Co-Ed",
+    "Girls",
+    "Boys"
+   ]
+  }
+ },
+ "latest_year": {
+  "plfs": "2023-24",
+  "udise": "2024-25"
+ }
+}

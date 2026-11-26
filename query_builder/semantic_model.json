@@ -1,5 +1,47 @@
 {
-  "version": 1,
+  "version": 2,
+  "rules": {
+    "max_by": 3,
+    "condition_ops": {
+      ">": "more than",
+      ">=": "at least",
+      "<": "less than",
+      "<=": "at most",
+      "=": "equal to"
+    },
+    "formats": {
+      "pct": {
+        "decimals": 2,
+        "suffix": "%"
+      },
+      "ratio": {
+        "decimals": 1,
+        "suffix": ""
+      },
+      "count": {
+        "decimals": 0,
+        "suffix": ""
+      }
+    },
+    "cross_source": {
+      "sources": [
+        "plfs",
+        "udise"
+      ],
+      "dimensions": {
+        "state": {
+          "key": "state_code",
+          "label_table": "dim_state",
+          "label_column": "state_name",
+          "note": "Daman & Diu and Dadra & Nagar Haveli are combined to match the school data."
+        },
+        "sector": {
+          "key": "sector"
+        }
+      },
+      "year_note": "Labour data is from {plfs} and school data from {udise}; the sources have no year in common."
+    }
+  },
   "sources": {
     "plfs": {
       "label": "Labour market",

@@ -5,7 +5,6 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
-const CROSS = new Set(["state", "sector"]);
 const EMPTY = { show: [], by: [], filters: {}, conditions: [], sort: null, top: null };
 
 let MODEL, D, MS, VALUES, LATEST;
@@ -30,22 +29,10 @@ function valuesFor(dim, s = spec) {
 }
 const isSingle = (dim, s = spec) => !!D[dim].single_unless_by && !s.by.includes(dim);
 
-/* Mirrors the server's validation so fields can be greyed out before anyone drops them. */
-function check(s) {
-  const src = sourcesOf(s);
-  const cross = src.length > 1;
-  if (s.by.length > 3) return "Use at most three categories in 'by'.";
-  for (const d of s.by) {
-    const miss = src.find(x => !D[d].sources.includes(x));
-    if (miss) return `${D[d].label} isn't available for ${srcLabel(miss)} data.`;
-    if (cross && !CROSS.has(d)) return `Labour and school data can only be compared by State or Area.`;
-  }
-  for (const d of Object.keys(s.filters)) {
-    if (src.length && !D[d].sources.some(x => src.includes(x)))
-      return `The ${D[d].label} filter doesn't apply to ${src.map(srcLabel).join(" or ")} numbers.`;
-  }
-  return null;
-}
+/* Which fields can go where comes from the server (compiler.availability), so the rules live in one place.
+   AVAIL[zone][fieldId] is null when allowed, otherwise the reason it isn't. */
+let AVAIL = null;
+const avail = (zone, id) => (AVAIL ? (AVAIL[zone] || {})[id] ?? null : null);
 const withShow = (s, m) => { s = clone(s); if (!s.show.includes(m)) s.show.push(m); return s; };
 const withBy = (s, d) => { s = clone(s); if (!s.by.includes(d)) s.by.push(d); return s; };
 const withFilter = (s, d) => { s = clone(s); if (!s.filters[d]) s.filters[d] = []; return s; };
@@ -66,22 +53,22 @@ function removeFrom(s, zone, id) {
 function canDrop(dr, zone) {
   if (!dr || dr.from === zone) return false;
   const base = dr.from ? removeFrom(spec, dr.from, dr.id) : spec;
-  if (zone === "show") return dr.kind === "measure" && !base.show.includes(dr.id) && !check(withShow(base, dr.id));
-  if (zone === "by") return dr.kind === "dim" && !base.by.includes(dr.id) && base.by.length < 3 && !check(withBy(base, dr.id));
+  if (zone === "show") return dr.kind === "measure" && !base.show.includes(dr.id) && avail("show", dr.id) === null;
+  if (zone === "by") return dr.kind === "dim" && !base.by.includes(dr.id) && avail("by", dr.id) === null;
   if (zone === "for") {
-    if (dr.kind === "dim") return !(dr.id in base.filters) && !check(withFilter(base, dr.id));
-    return !check(withShow(base, dr.id));
+    if (dr.kind === "dim") return !(dr.id in base.filters) && avail("for", dr.id) === null;
+    return avail("for", dr.id) === null;
   }
   return false;
 }
 function fieldState(kind, id) {
   if (kind === "measure") {
     if (spec.show.includes(id)) return { ok: true, used: "in Show" };
-    const r = check(withShow(spec, id));
+    const r = avail("show", id);
     return { ok: !r, reason: r };
   }
   const used = spec.by.includes(id) ? "in by" : id in spec.filters ? "filter" : "";
-  const rBy = check(withBy(spec, id)), rF = check(withFilter(spec, id));
+  const rBy = spec.by.includes(id) ? null : avail("by", id), rF = avail("for", id);
   return { ok: !rBy || !rF, reason: rBy && rF ? rBy : null, used };
 }
 
@@ -130,9 +117,9 @@ function addTo(zone, kind, id, from = null) {
   }
 }
 function clickField(kind, id) {
-  if (kind === "measure") { if (!spec.show.includes(id) && !check(withShow(spec, id))) addTo("show", kind, id); return; }
-  if (!spec.by.includes(id) && spec.by.length < 3 && !check(withBy(spec, id))) addTo("by", kind, id);
-  else if (!(id in spec.filters) && !check(withFilter(spec, id))) addTo("for", kind, id);
+  if (kind === "measure") { if (!spec.show.includes(id) && avail("show", id) === null) addTo("show", kind, id); return; }
+  if (!spec.by.includes(id) && avail("by", id) === null) addTo("by", kind, id);
+  else if (!(id in spec.filters) && avail("for", id) === null) addTo("for", kind, id);
 }
 
 /* ------------------------------------------------------------------ library */
@@ -173,7 +160,7 @@ function filterText(dim) {
   const first = vlabel(dim, vals[0]);
   return `${D[dim].label}: ${first}${vals.length > 1 ? ` +${vals.length - 1}` : ""}`;
 }
-const OPS = { ">": "more than", ">=": "at least", "<": "less than", "<=": "at most", "=": "equal to" };
+let OPS = {};   // condition words, from semantic_model.json (rules.condition_ops)
 function renderZones() {
   const chip = (cls, id, label, opts = {}) => `<span class="chip ${cls}" draggable="${opts.drag !== false}" data-id="${esc(id)}" data-zone="${opts.zone}" data-kind="${opts.kind}"
       ${opts.cond != null ? `data-cond="${opts.cond}"` : ""} title="${esc(opts.title || "")}">
@@ -486,7 +473,7 @@ function openCondition(i, anchor) {
     </div>
     <p id="cUnit"></p>
     ${spec.by.length ? "" : `<p class="pop-tip" id="cTip">Tip: with nothing in <b>by</b> there is one row (all of India), so a condition can only keep or hide it.
-      ${["state", "year", "sector"].filter(d => !check(withBy(spec, d))).map(d => `<button type="button" class="linkish" data-addby="${d}">Add ${esc(D[d].label)} to “by”</button>`).join(" · ")}</p>`}
+      ${["state", "year", "sector"].filter(d => avail("by", d) === null).map(d => `<button type="button" class="linkish" data-addby="${d}">Add ${esc(D[d].label)} to “by”</button>`).join(" · ")}</p>`}
     <div class="pop-actions"><div class="left"><button type="button" class="linkish" id="cRemove">Remove condition</button></div>
       <button type="button" class="btn small" id="cDone">Done</button></div>`;
   placePopover(anchor);
@@ -541,14 +528,13 @@ function scheduleRun() { clearTimeout(timer); timer = setTimeout(run, 120); }
 async function run() {
   const my = ++seq;
   const body = $(".res-body");
-  if (!spec.show.length) {
+  const noNumber = !spec.show.length;
+  if (noNumber) {
     last = null;
     showEmpty("Your results will appear here", "Drag a number into <b>Show</b> to begin, or pick an example above.");
     $("#resTitle").textContent = "No question yet";
     $("#resNotes").innerHTML = ""; $("#resMeta").textContent = "";
-    return;
-  }
-  body.classList.add("loading");
+  } else body.classList.add("loading");
   const payload = clone(spec);
   payload.conditions = payload.conditions.filter(c => c.value !== "" && c.value != null);
   try {
@@ -556,8 +542,14 @@ async function run() {
     const out = await res.json();
     if (my !== seq) return;
     body.classList.remove("loading");
-    if (!res.ok) { last = null; showEmpty(out.kind === "spec" ? "This question can't be answered yet" : "Something went wrong", esc(out.error), true); return; }
-    last = out;
+    if (out.available) { AVAIL = out.available; renderLibrary(); }
+    if (noNumber) { sqlMessage = "Drag a number into Show and the SQL will be built here."; updateSql(); return; }
+    if (!res.ok) {
+      last = null; sqlMessage = out.error; updateSql();
+      showEmpty(out.kind === "spec" ? "This question can't be answered yet" : "Something went wrong", esc(out.error), true);
+      return;
+    }
+    last = out; sqlMessage = null;
     renderResult();
   } catch (e) {
     if (my !== seq) return;
@@ -578,17 +570,17 @@ function showEmpty(title, text, error = false) {
 function fmt(col, v) {
   if (v == null) return "–";
   if (col.kind === "dim") return vlabel(col.id, v);
-  if (col.format === "count") return Math.round(v).toLocaleString("en-IN");
-  if (col.format === "ratio") return Number(v).toFixed(1);
-  return Number(v).toFixed(2);
+  const dec = (MODEL.rules.formats[col.format] || {}).decimals ?? 2;
+  if (dec === 0) return Math.round(v).toLocaleString("en-IN");
+  return Number(v).toFixed(dec);
 }
 function titleFor(out) {
   const ms = spec.show.map(m => MS[m].label);
-  const dims = out.columns.filter(c => c.kind === "dim").map(c => c.label);
+  const dims = out.columns.filter(c => c.kind === "dim" && (spec.filters[c.id] || []).length !== 1).map(c => c.label);
   let t = ms.length > 2 ? ms.slice(0, -1).join(", ") + " and " + ms.at(-1) : ms.join(" and ");
   if (dims.length) t += " by " + dims.join(" and ");
-  const parts = Object.entries(spec.filters).filter(([d, v]) => v.length && !spec.by.includes(d))
-    .map(([d, v]) => v.length > 2 ? `${D[d].label}: ${v.length} picked` : v.map(x => vlabel(d, x)).join(" + "));
+  const parts = Object.entries(spec.filters).filter(([d, v]) => v.length && (!spec.by.includes(d) || v.length === 1))
+    .map(([d, v]) => v.length > 2 ? `${D[d].label}: ${v.length} picked` : v.map(x => String(vlabel(d, x)).replace(/\s*\(.*\)$/, "")).join(" + "));
   return t + (parts.length ? " · " + parts.join(" · ") : "");
 }
 function renderResult() {
@@ -599,7 +591,8 @@ function renderResult() {
   $("#resMeta").textContent = `${out.rows.length.toLocaleString()} row${out.rows.length === 1 ? "" : "s"} · ${out.elapsed_ms} ms · ` +
     out.sources.map(s => `${s.label} (${s.table})`).join(" + ");
   const q = describe(spec);
-  $("#sql").textContent = (q ? `-- ${q.text}${q.more ? "\n-- " + q.more : ""}\n` : "") + out.sql + ";";
+  $("#sql").innerHTML = highlightSql((q ? `-- ${q.text}\n` : "") + out.sql + ";");
+  updateSql();
   renderTable(out);
   if (!out.rows.length) {
     explainEmpty();
@@ -670,6 +663,7 @@ function renderChart(out) {
 
   // which measure to chart when there are several (bar/line)
   const wrap = $("#chartMeasureWrap");
+  $("#barColourWrap").hidden = true;
   if (meas.length > 1 && (kind === "bar" || kind === "line")) {
     if (!meas.find(m => m.id === chartMeasure)) chartMeasure = meas[0].id;
     $("#chartMeasure").innerHTML = meas.map(m => `<option value="${m.id}" ${m.id === chartMeasure ? "selected" : ""}>${esc(m.label)}</option>`).join("");
@@ -686,6 +680,9 @@ function renderChart(out) {
     cols.forEach((c, i) => { o[c.id] = c.kind === "dim" ? vlabel(c.id, r[i]) : r[i]; });
     return o;
   });
+  const varying = dims.filter(d => new Set(values.map(v => v[d.id])).size > 1);
+  const chartDims = varying.length ? varying : dims.slice(0, 1);
+  const presentOf = id => { const p = new Set(values.map(v => v[id])); return domainFor(id).filter(v => p.has(v)); };
   const series = [1, 2, 3, 4, 5, 6, 7, 8].map(i => css(`--series-${i}`));
   const ink = css("--ink"), muted = css("--muted"), line = css("--line"), strong = css("--line-strong");
   const domainFor = id => {
@@ -706,7 +703,7 @@ function renderChart(out) {
   const m = meas.find(x => x.id === chartMeasure) || meas[0];
 
   if (kind === "line") {
-    const other = dims.find(d => d.id !== "year");
+    const other = chartDims.find(d => d.id !== "year");
     const colorDomain = other ? domainFor(other.id) : null;
     const useColor = other && colorDomain.length <= 8;
     vl = {
@@ -715,14 +712,14 @@ function renderChart(out) {
       encoding: {
         x: { field: "year", type: "ordinal", title: null, axis: { labelAngle: 0 } },
         y: { field: m.id, type: "quantitative", title: m.label, axis: { format: fmtOf(m), tickCount: 6 } },
-        ...(useColor ? { color: { field: other.id, type: "nominal", title: null, scale: { domain: colorDomain, range: series } } } : { color: { value: series[0] } }),
+        ...(useColor ? { color: { field: other.id, type: "nominal", title: null, scale: { domain: colorDomain, range: series }, legend: { values: presentOf(other.id) } } } : { color: { value: series[0] } }),
         ...(other && !useColor ? { detail: { field: other.id } } : {}),
         tooltip,
       },
     };
   } else if (kind === "scatter") {
     const [mx, my] = meas;
-    const label = dims[0];
+    const label = chartDims[0];
     vl = {
       width: "container", height: 360,
       layer: [
@@ -732,7 +729,7 @@ function renderChart(out) {
     };
   } else {
     // bar: axis = dimension with more values, color = the other (if <= 8 values)
-    let axisDim = dims[0], colorDim = dims[1] || null;
+    let axisDim = chartDims[0], colorDim = chartDims[1] || null;
     if (colorDim) {
       const a = new Set(values.map(v => v[axisDim.id])).size, b = new Set(values.map(v => v[colorDim.id])).size;
       if (b > a) [axisDim, colorDim] = [colorDim, axisDim];
@@ -747,9 +744,25 @@ function renderChart(out) {
     };
     if (colorDim) {
       const dom = domainFor(colorDim.id);
-      enc.color = { field: colorDim.id, type: "nominal", title: null, scale: { domain: dom, range: series } };
+      enc.color = { field: colorDim.id, type: "nominal", title: null, scale: { domain: dom, range: series }, legend: { values: presentOf(colorDim.id) } };
       enc.yOffset = { field: colorDim.id, sort: dom };
-    } else enc.color = { value: series[0] };
+    } else {
+      // one bar per category: colour by category (up to 8, fixed order so a value keeps its colour) or by value
+      // a category with 8 or fewer possible values keeps a fixed colour per value; otherwise colour the bars
+      // that are on screen (e.g. 7 states left after a condition)
+      const fullDomain = domainFor(axisDim.id);
+      const catDomain = fullDomain.length <= 8 ? fullDomain : presentOf(axisDim.id);
+      const catOk = catDomain.length <= 8;
+      const sel = $("#barColour");
+      sel.querySelector('option[value="category"]').disabled = !catOk;
+      sel.querySelector('option[value="category"]').textContent = catOk ? "By category" : "By category (8 or fewer bars)";
+      $("#barColourWrap").hidden = false;
+      let mode = barColour === "auto" ? (catOk ? "category" : "value") : barColour;
+      if (mode === "category" && !catOk) mode = "value";
+      if (mode === "category") enc.color = { field: axisDim.id, type: "nominal", legend: null, scale: { domain: catDomain, range: series } };
+      else if (mode === "value") enc.color = { field: m.id, type: "quantitative", legend: null, scale: { zero: false, range: [css("--seq-lo"), css("--seq-hi")] } };
+      else enc.color = { value: series[0] };
+    }
     const bars = { mark: { type: "bar", cornerRadiusEnd: 4, stroke: css("--surface"), strokeWidth: 2 }, encoding: enc };
     const labels = !colorDim && nAxis <= 30 ? [{
       mark: { type: "text", align: "left", dx: 4, fontSize: 11, color: muted },
@@ -762,6 +775,37 @@ function renderChart(out) {
   vl.config = config;
   vl.padding = { left: 4, right: 40, top: 8, bottom: 4 };
   vegaEmbed(el, vl, { actions: false, renderer: "svg" }).catch(err => { el.textContent = "Chart failed: " + err.message; });
+}
+
+/* ------------------------------------------------------------------ SQL panel under the question */
+let barColour = "auto";
+let sqlMessage = "Drag a number into Show and the SQL will be built here.";
+const SQL_KW = /\b(WITH|SELECT|FROM|WHERE|AND|OR|GROUP BY|ORDER BY|HAVING|LIMIT|AS|FULL JOIN|CROSS JOIN|JOIN|USING|IN|NOT|DESC|ASC|NULLS LAST|ON)\b/g;
+const SQL_FN = /\b(sum|round|nullif|list_position|count|avg|min|max)\b(?=\()/g;
+function highlightSql(sql) {
+  return sql.split("\n").map(line => {
+    if (line.trim().startsWith("--")) return `<span class="sq-cm">${esc(line)}</span>`;
+    return line.split(/('(?:[^']|'')*'|"(?:[^"]|"")*")/).map((part, i) => {
+      if (i % 2) return `<span class="${part[0] === "'" ? "sq-str" : "sq-id"}">${esc(part)}</span>`;
+      return esc(part).replace(SQL_KW, '<span class="sq-kw">$1</span>').replace(SQL_FN, '<span class="sq-fn">$1</span>')
+        .replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="sq-num">$1</span>');
+    }).join("");
+  }).join("\n");
+}
+function updateSql() {
+  const pre = $("#qSql");
+  if (!pre) return;
+  if (last && !sqlMessage) pre.innerHTML = highlightSql(last.sql + ";");
+  else pre.innerHTML = `<span class="sq-cm">-- ${esc(sqlMessage || "")}</span>`;
+  $("#copySql2").disabled = !last || !!sqlMessage;
+}
+function setSqlOpen(open, remember = true) {
+  $("#qSqlWrap").hidden = !open;
+  const b = $("#sqlToggle");
+  b.setAttribute("aria-pressed", open);
+  b.textContent = open ? "Hide SQL" : "Show SQL";
+  if (remember) { try { localStorage.setItem("rai.showSql", open ? "1" : "0"); } catch { /* storage unavailable */ } }
+  updateSql();
 }
 
 /* ------------------------------------------------------------------ CSV */
@@ -864,6 +908,14 @@ function wire() {
   });
   $$(".tabs button").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
   $("#chartMeasure").addEventListener("change", e => { chartMeasure = e.target.value; renderChart(last); });
+  $("#barColour").addEventListener("change", e => { barColour = e.target.value; renderChart(last); });
+  $("#sqlToggle").addEventListener("click", () => setSqlOpen($("#qSqlWrap").hidden));
+  $("#copySql2").addEventListener("click", async () => {
+    const text = last ? last.sql + ";" : "";
+    if (!text) return;
+    try { await navigator.clipboard.writeText(text); toast("SQL copied"); }
+    catch { const r = document.createRange(); r.selectNodeContents($("#qSql")); getSelection().removeAllRanges(); getSelection().addRange(r); }
+  });
   $("#table").addEventListener("click", e => {
     const th = e.target.closest("th[data-col]");
     if (!th) return;
@@ -881,7 +933,7 @@ function wire() {
     catch { prompt("Copy this link", location.href); }
   });
   $("#copySql").addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText($("#sql").textContent); toast("SQL copied"); }
+    try { await navigator.clipboard.writeText(last ? last.sql + ";" : $("#sql").textContent); toast("SQL copied"); }
     catch { const r = document.createRange(); r.selectNodeContents($("#sql")); getSelection().removeAllRanges(); getSelection().addRange(r); }
   });
   $("#csvBtn").addEventListener("click", downloadCsv);
@@ -910,11 +962,15 @@ function renderExamples() {
     const r = await fetch("/api/model");
     const p = await r.json();
     MODEL = p.model; D = MODEL.dimensions; MS = MODEL.measures; VALUES = p.values; LATEST = p.latest_year;
+    OPS = MODEL.rules.condition_ops;
   } catch {
     document.body.innerHTML = `<div class="empty error" style="min-height:100vh"><div><span class="etitle">Can't reach the local server</span>Start it with <code>.venv/bin/python query_builder/server.py</code> and reload this page.</div></div>`;
     return;
   }
   readHash();
+  let open = false;
+  try { open = localStorage.getItem("rai.showSql") === "1"; } catch { /* storage unavailable */ }
+  setSqlOpen(open, false);
   renderExamples();
   wire();
   render();

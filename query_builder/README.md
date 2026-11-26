@@ -36,7 +36,13 @@ The first time only (or after rebuilding `warehouse/rai.duckdb`), export the dat
   hover them to see how to change them. The wording for each field lives in `semantic_model.json`
   (`phrase`, `by_phrase`, `phrases`). The same sentence is added as a comment at the top of the SQL tab.
 - Greyed-out fields can't be combined with the current question. Hover a field to see why.
+- **Show SQL** (top right of the question) opens the SQL built from your question, highlighted and
+  updating as you drag, with a Copy button. The choice is remembered.
 - Sort, Show top N and the chart type are under the slots. Results update immediately.
+- Bar charts are coloured by category when there are 8 bars or fewer (a category with 8 or fewer values,
+  like school management, keeps the same colour per value), and light-to-dark by value when there are
+  more (e.g. all 36 states). Change it with **Colours** above the chart. Categories with only one value
+  picked (e.g. Sex: Women) act as filters and aren't used to colour the chart.
 - **Table** shows the numbers, **SQL** shows the query that ran, and **Copy link** saves the question as a URL.
   You can also undo (Ctrl/Cmd+Z), redo, and download a CSV.
 
@@ -53,12 +59,31 @@ The data has traps that are easy to fall into with plain SQL. The compiler handl
 
 Each result lists the defaults it used as notes under the title.
 
+## Checks and tests
+
+```sh
+.venv/bin/python query_builder/model_check.py   # check semantic_model.json against the data
+.venv/bin/python -m pytest                       # 64 tests (43 run without the data)
+```
+
+The server runs the model check at startup and won't start if the model has errors: a formula that
+fails, a column or value that doesn't exist, a default or display order that doesn't match the data.
+
+- `tests/test_compiler.py` covers SQL shape, the rules, error messages and field availability. It needs no data.
+- `tests/test_model_check.py` checks that the model passes and that broken models are caught.
+- `tests/test_golden.py` checks that compiled questions match the published figures and the
+  hand-written `warehouse/sample_queries.sql`.
+
+GitHub Actions (`.github/workflows/tests.yml`) runs the tests on every push. The CSVs aren't in the
+repository, so the data tests are skipped there; run the full suite locally.
+
 ## Files
 
 | File | Role |
 |---|---|
-| `semantic_model.json` | The semantic layer: every number (formula, unit, description) and category (values, totals, defaults), plus the example questions. Edit this to add fields. |
-| `compiler.py` | Turns the question spec (JSON) into SQL using the model |
+| `semantic_model.json` | The semantic layer: the rules (how sources combine, the 'by' limit, condition words, number formats), every number (formula, unit, description, wording) and category (values, totals, defaults, wording), plus the example questions. Edit this to add fields. |
+| `model_check.py` | Checks the model against the data (run by the server at startup) |
+| `compiler.py` | Turns the question spec (JSON) into SQL using the model. `check()` is the one place that decides which fields can be combined; the page asks the server instead of repeating the rules |
 | `server.py` | Local web server: `/api/model`, `/api/query`, and the static files |
 | `export_data.py` | Writes `data/*.parquet` from `warehouse/rai.duckdb` |
 | `static/` | The UI (`index.html`, `app.js`, `app.css`) and the chart libraries (Vega-Lite), stored locally so it works offline |
@@ -72,7 +97,6 @@ A question is stored as JSON, for example:
 
 ## Not in the prototype yet
 
-- Automated tests comparing compiled questions with `warehouse/sample_queries.sql` (phase 1 of the plan)
 - Calculated fields (change between years, % share), the India map, saved question library
 - Typing a question in plain English
 - Deployment: the server only listens on your own machine (127.0.0.1) and has no login
