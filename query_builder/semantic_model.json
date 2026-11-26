@@ -162,6 +162,17 @@
             "management",
             "school_type"
           ]
+        },
+        {
+          "name": "udise_state_level",
+          "dims": [
+            "state",
+            "year",
+            "sector",
+            "management",
+            "school_type",
+            "school_level"
+          ]
         }
       ]
     }
@@ -402,6 +413,37 @@
         "Girls": "girls'",
         "Boys": "boys'"
       }
+    },
+    "school_level": {
+      "label": "School level",
+      "column": "school_level",
+      "sources": [
+        "udise"
+      ],
+      "total": {
+        "value": "All",
+        "label": "All school levels"
+      },
+      "order": [
+        "Primary",
+        "Upper Primary",
+        "Secondary",
+        "Higher Secondary"
+      ],
+      "value_labels": {
+        "Primary": "Primary (up to class 5)",
+        "Upper Primary": "Upper primary (up to class 8)",
+        "Secondary": "Secondary (up to class 10)",
+        "Higher Secondary": "Higher secondary (up to class 12)"
+      },
+      "phrases": {
+        "Primary": "primary",
+        "Upper Primary": "upper primary",
+        "Secondary": "secondary",
+        "Higher Secondary": "higher secondary"
+      },
+      "by_phrase": "school level",
+      "description": "Schools grouped by the highest class they teach (UDISE+ school category), not by the pupils' grade: a pupil in class 3 at a school that runs to class 12 counts under Higher secondary. The four levels add up to the total."
     }
   },
   "measures": {
@@ -504,7 +546,7 @@
       "source": "udise",
       "unit": "students",
       "format": "count",
-      "sql": "sum(enrolment_total)",
+      "sql": "sum(enrolment)",
       "description": "Students enrolled in school, 2024-25.",
       "phrase": "the number of students enrolled",
       "additive": true
@@ -514,7 +556,7 @@
       "source": "udise",
       "unit": "teachers",
       "format": "count",
-      "sql": "sum(teachers_total)",
+      "sql": "sum(teachers)",
       "description": "Teachers in school, 2024-25.",
       "phrase": "the number of teachers",
       "additive": true
@@ -524,7 +566,7 @@
       "source": "udise",
       "unit": "schools",
       "format": "count",
-      "sql": "sum(schools_total)",
+      "sql": "sum(schools)",
       "description": "Number of schools, 2024-25.",
       "phrase": "the number of schools",
       "additive": true
@@ -534,7 +576,7 @@
       "source": "udise",
       "unit": "students per teacher",
       "format": "ratio",
-      "sql": "sum(enrolment_total) / nullif(sum(teachers_total), 0)",
+      "sql": "sum(enrolment) / nullif(sum(teachers), 0)",
       "description": "Students per teacher. Lower means smaller classes.",
       "phrase": "the pupil–teacher ratio"
     },
@@ -543,7 +585,7 @@
       "source": "udise",
       "unit": "students",
       "format": "ratio",
-      "sql": "sum(enrolment_total) / nullif(sum(schools_total), 0)",
+      "sql": "sum(enrolment) / nullif(sum(schools), 0)",
       "description": "Average school size.",
       "phrase": "the average number of students per school"
     }
@@ -676,6 +718,20 @@
           "type": "share",
           "across": "management"
         }
+      }
+    },
+    {
+      "title": "Class sizes by school level",
+      "spec": {
+        "show": [
+          "pupil_teacher_ratio",
+          "students_per_school"
+        ],
+        "by": [
+          "school_level"
+        ],
+        "filters": {},
+        "conditions": []
       }
     },
     {

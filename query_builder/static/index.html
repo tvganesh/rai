@@ -25,6 +25,8 @@
     <button type="button" class="btn ghost" id="undoBtn" title="Undo (Ctrl+Z)">Undo</button>
     <button type="button" class="btn ghost" id="redoBtn" title="Redo (Ctrl+Shift+Z)">Redo</button>
     <button type="button" class="btn ghost" id="clearBtn">Start over</button>
+    <button type="button" class="btn ghost" id="savedBtn" aria-haspopup="dialog">Saved</button>
+    <button type="button" class="btn ghost" id="saveBtn" aria-haspopup="dialog" disabled>Save</button>
     <button type="button" class="btn" id="linkBtn">Copy link</button>
   </div>
 </header>
@@ -40,6 +42,14 @@
 
   <main class="workspace">
     <section class="builder" aria-label="Question">
+      <form class="ask" id="askForm" autocomplete="off">
+        <label class="ask-label" for="askText">Ask in plain English</label>
+        <div class="ask-row">
+          <input type="text" id="askText" maxlength="500" placeholder="e.g. youth unemployment by region, women vs men">
+          <button type="submit" class="btn" id="askBtn">Ask</button>
+        </div>
+        <p class="ask-note" id="askNote" hidden></p>
+      </form>
       <div class="question" id="question">
         <div class="q-head">
           <div class="q-label">Your question</div>
@@ -86,6 +96,11 @@
         </label>
         <div class="seg" id="display" role="group" aria-label="Display as"></div>
       </div>
+    </section>
+
+    <section class="examples" id="savedSection" aria-label="Saved questions" hidden>
+      <h2>Saved questions</h2>
+      <div class="example-grid" id="savedGrid"></div>
     </section>
 
     <section class="examples" id="examples" aria-label="Example questions">

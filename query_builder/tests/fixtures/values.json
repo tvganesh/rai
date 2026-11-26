@@ -170,6 +170,14 @@
     "Girls",
     "Boys"
    ]
+  },
+  "school_level": {
+   "udise": [
+    "Primary",
+    "Upper Primary",
+    "Secondary",
+    "Higher Secondary"
+   ]
   }
  },
  "latest_year": {

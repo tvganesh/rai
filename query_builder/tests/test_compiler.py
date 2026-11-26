@@ -96,8 +96,8 @@ def test_years_sort_first_by_default(comp):
 
 def test_rounding_comes_from_the_model(comp):
     sql = comp.compile(spec(show=["pupil_teacher_ratio", "enrolment"]))["sql"]
-    assert "round(sum(enrolment_total) / nullif(sum(teachers_total), 0), 1)" in sql
-    assert "round(sum(enrolment_total), 0)" in sql
+    assert "round(sum(enrolment) / nullif(sum(teachers), 0), 1)" in sql
+    assert "round(sum(enrolment), 0)" in sql
 
 
 # ------------------------------------------------------------ labour + school data
@@ -353,3 +353,18 @@ def test_calculation_availability(comp):
     assert a["change"] and a["share"]
     with pytest.raises(SpecError, match="Unknown calculation"):
         comp.compile(spec(show=["lfpr"], calc={"type": "ratio"}))
+
+
+# ------------------------------------------------------------ school level
+def test_school_level_uses_the_long_table_only_when_needed(comp):
+    assert comp.compile(spec(show=["enrolment"]))["sources"][0]["table"] == "udise_state"
+    out = comp.compile(spec(show=["pupil_teacher_ratio"], by=["school_level"]))
+    assert out["sources"][0]["table"] == "udise_state_level"
+    assert "school_level <> 'All'" in out["sql"] and "sum(enrolment) / nullif(sum(teachers), 0)" in out["sql"]
+    filt = comp.compile(spec(show=["teachers"], by=["management"], filters={"school_level": ["Secondary"]}))
+    assert "school_level = 'Secondary'" in filt["sql"]
+
+
+def test_school_level_rules(comp):
+    assert "isn't available for labour market data" in comp.check(spec(show=["lfpr"], by=["school_level"]))
+    assert comp.compile(spec(show=["enrolment"], by=["school_level"], calc={"type": "share"}))["calc"]["across"] == "school_level"

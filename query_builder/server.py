@@ -8,12 +8,19 @@ Endpoints:
   GET  /api/model   semantic model + available values for every category + state lookup for the map
   POST /api/query   {spec} -> {sql, columns, rows, notes, sources, elapsed_ms, available}
                     (on a question that can't run yet: {error, kind, available})
+  GET  /api/saved   saved questions (saved_questions.json), each with 'problem' if it no longer runs
+  POST /api/saved   {title, spec, display} -> the saved question
+  DELETE /api/saved/<id>
+  POST /api/ask     {text} -> {spec, display, note, problem}: a plain-English question turned into a spec
+                    by Claude (see ask.py); needs the Anthropic SDK and an API key
 Everything else is served from ./static.
 """
 import argparse, json, os, sys, threading, time, webbrowser
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from ask import AskError, Asker, sdk_status
 from compiler import Compiler, SpecError, discover_values, load_model, map_lookup
 from model_check import check_model, open_db
+from saved import SavedError, SavedStore
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
@@ -33,9 +40,13 @@ class App:
         self.values, self.latest = discover_values(self.con, self.model)
         self.compiler = Compiler(self.model, self.values, self.latest)
         self.map_states = map_lookup(self.con, self.model)
+        self.saved = SavedStore(self.compiler)
+        self.ask_problem = sdk_status()
+        self.asker = None if self.ask_problem else Asker(self.model, self.values, self.latest, self.compiler)
 
     def model_payload(self):
-        return dict(model=self.model, values=self.values, latest_year=self.latest, map_states=self.map_states)
+        return dict(model=self.model, values=self.values, latest_year=self.latest, map_states=self.map_states,
+                    ask=dict(enabled=self.asker is not None, reason=self.ask_problem))
 
     def query(self, spec):
         available = self.compiler.availability(spec)
@@ -74,15 +85,46 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/model":
             return self.send_json(self.app.model_payload())
+        if self.path == "/api/saved":
+            return self.send_json({"questions": self.app.saved.list()})
         return super().do_GET()
 
+    def read_json(self, limit=200_000):
+        n = int(self.headers.get("Content-Length", 0))
+        if n > limit:
+            raise ValueError("Request too large")
+        return json.loads(self.rfile.read(n) or b"{}")
+
+    def do_DELETE(self):
+        if not self.path.startswith("/api/saved/"):
+            return self.send_json({"error": "Not found"}, 404)
+        try:
+            self.app.saved.delete(self.path.rsplit("/", 1)[1])
+            return self.send_json({"ok": True})
+        except SavedError as e:
+            return self.send_json({"error": str(e)}, 404)
+
     def do_POST(self):
+        if self.path == "/api/saved":
+            try:
+                body = self.read_json()
+                return self.send_json(self.app.saved.add(body.get("title"), body.get("spec"), body.get("display")))
+            except (SavedError, ValueError) as e:
+                return self.send_json({"error": str(e)}, 400)
+        if self.path == "/api/ask":
+            if self.app.asker is None:
+                return self.send_json({"error": self.app.ask_problem}, 503)
+            try:
+                return self.send_json(self.app.asker.ask(self.read_json(10_000).get("text")))
+            except (AskError, ValueError) as e:
+                return self.send_json({"error": str(e)}, 400)
+            except Exception as e:   # show the problem in the UI instead of failing silently
+                return self.send_json({"error": f"Asking Claude failed: {e}"}, 500)
         if self.path != "/api/query":
             return self.send_json({"error": "Not found"}, 404)
         spec = {}
         try:
-            n = int(self.headers.get("Content-Length", 0))
-            spec = json.loads(self.rfile.read(n) or b"{}")
+            spec = self.read_json()
             return self.send_json(self.app.query(spec))
         except SpecError as e:
             return self.send_json({"error": str(e), "kind": "spec", "available": self._available(spec)}, 400)

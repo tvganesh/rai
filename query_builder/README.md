@@ -13,6 +13,14 @@ cd RAI
 Your browser opens at http://127.0.0.1:8765. If that port is busy, the server uses the next free one
 and prints the address. Stop it with Ctrl+C.
 
+To type questions in plain English (optional), install the Anthropic SDK once and give the server an API key:
+
+```sh
+.venv/bin/pip install -r requirements-ai.txt
+export ANTHROPIC_API_KEY=...     # or run `ant auth login`
+.venv/bin/python query_builder/server.py
+```
+
 The first time only (or after rebuilding `warehouse/rai.duckdb`), export the data the app reads:
 
 ```sh
@@ -27,6 +35,11 @@ The first time only (or after rebuilding `warehouse/rai.duckdb`), export the dat
 | **by** | categories (≡) | one row per value, e.g. State, Year, Sex (up to 3) |
 | **for** | categories or numbers | a category becomes a filter (pick values); a number becomes a condition such as "more than 10" |
 
+- **Ask in plain English** (top of the builder): type a question such as *"youth unemployment by region,
+  women vs men"* and press Ask. Claude fills in the slots below, and the question is then built and checked
+  exactly like a dragged one, so you can see and change every part of it. Claude never writes SQL: it can only
+  pick fields and values from `semantic_model.json`, and the compiler checks what it picks. If the compiler
+  rejects it, Claude is told why and gets one chance to fix it. A note under the box says what it assumed.
 - Click a field to add it to the obvious slot, or drag it. **+ Add** does the same from the keyboard.
 - Click a chip to change its values; × removes it. Drag a chip from "by" to "for" to turn it into a filter.
 - **Your question** at the top writes out what you've built in plain English, e.g. *"What was the
@@ -56,6 +69,11 @@ The first time only (or after rebuilding `warehouse/rai.duckdb`), export the dat
   like school management, keeps the same colour per value), and light-to-dark by value when there are
   more (e.g. all 36 states). Change it with **Colours** above the chart. Categories with only one value
   picked (e.g. Sex: Women) act as filters and aren't used to colour the chart.
+- **Save** (top right) names the current question and adds it to the shared library; **Saved** lists them, opens
+  one or deletes it, and the start screen shows them above the examples. They're kept in
+  `query_builder/saved_questions.json`, so everyone using this server sees the same list, and you can commit
+  the file to share it. Each is re-checked against the model when listed; one that no longer runs is marked
+  "needs fixing" with the reason.
 - **Table** shows the numbers, **SQL** shows the query that ran, and **Copy link** saves the question as a URL.
   You can also undo (Ctrl/Cmd+Z), redo, and download a CSV.
 
@@ -73,6 +91,10 @@ The data has traps that are easy to fall into with plain SQL. The compiler handl
 - **Change between years** warns when a comparison reaches back before 2017-18 (the older EUS survey used a
   different method; Andhra Pradesh then includes Telangana) or to 1999-00 (before Jharkhand, Chhattisgarh
   and Uttarakhand). These notes live in `rules.calculations` in `semantic_model.json`.
+- **School level** (Primary, Upper primary, Secondary, Higher secondary) splits the school numbers by the
+  school's category, i.e. the highest class it teaches, not the pupils' grade. It comes from a second, long
+  table (`udise_state_level`) that's only used when School level is in the question; the levels add up to
+  the totals.
 - Labour and school numbers can be combined **by State, Area or Region only**, each side keeping its own
   filters. Both years are shown, because the sources don't overlap in time.
 
@@ -82,7 +104,7 @@ Each result lists the defaults it used as notes under the title.
 
 ```sh
 .venv/bin/python query_builder/model_check.py   # check semantic_model.json against the data
-.venv/bin/python -m pytest                       # 98 tests (60 run without the data)
+.venv/bin/python -m pytest                       # 115 tests (75 run without the data)
 ```
 
 The server runs the model check at startup and won't start if the model has errors: a formula that
@@ -92,6 +114,8 @@ fails, a column or value that doesn't exist, a default or display order that doe
 - `tests/test_model_check.py` checks that the model passes and that broken models are caught.
 - `tests/test_golden.py` checks that compiled questions match the published figures and the
   hand-written `warehouse/sample_queries.sql`.
+- `tests/test_saved.py` covers the saved-question library; `tests/test_ask.py` covers plain-English questions
+  with a stand-in for the Claude API (no network, no key, no SDK needed).
 
 GitHub Actions (`.github/workflows/tests.yml`) runs the tests on every push. The CSVs aren't in the
 repository, so the data tests are skipped there; run the full suite locally.
@@ -103,7 +127,9 @@ repository, so the data tests are skipped there; run the full suite locally.
 | `semantic_model.json` | The semantic layer: the rules (how sources combine, the 'by' limit, condition words, number formats), every number (formula, unit, description, wording) and category (values, totals, defaults, wording), plus the example questions. Edit this to add fields. |
 | `model_check.py` | Checks the model against the data (run by the server at startup) |
 | `compiler.py` | Turns the question spec (JSON) into SQL using the model. `check()` is the one place that decides which fields can be combined; the page asks the server instead of repeating the rules |
-| `server.py` | Local web server: `/api/model`, `/api/query`, and the static files |
+| `server.py` | Local web server: `/api/model`, `/api/query`, `/api/saved`, `/api/ask`, and the static files |
+| `saved.py` | The saved-question library (`saved_questions.json`, written atomically) |
+| `ask.py` | Plain-English questions: builds the prompt and JSON schema from the model, calls Claude, checks the answer with the compiler |
 | `export_data.py` | Writes `data/*.parquet` from `warehouse/rai.duckdb` |
 | `static/` | The UI (`index.html`, `app.js`, `app.css`) and the chart libraries (Vega-Lite), stored locally so it works offline |
 | `static/geo/india_states.topo.json` | State boundaries for the map (36 states and UTs, keyed by `state_code`). From the [DataMeet India community](https://github.com/datameet/maps) `States/Admin2` (CC BY 4.0), simplified to 2% with mapshaper; see below |
@@ -117,6 +143,22 @@ A question is stored as JSON, for example:
 
 With a calculation: `"calc": {"type": "change", "from": "2017-18", "to": "2023-24"}` or
 `"calc": {"type": "share", "across": "management"}`.
+
+### Plain-English questions: what is sent, and settings
+
+When you press Ask, the server sends the Anthropic API the question you typed, plus the field list from
+`semantic_model.json` (names, descriptions, allowed values) and the example questions. **No data rows are
+sent.** The field list is the same on every request, so it's cached. Each question is one or two requests.
+
+| Setting | Default | |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | none | or a profile from `ant auth login` |
+| `RAI_ASK_MODEL` | `claude-opus-5-5` | |
+| `RAI_ASK_EFFORT` | `low` | filling in slots is a simple task; raise to `medium` if it misreads questions |
+
+If a request is declined by Claude's safety checks, the API retries it on Anthropic's recommended fallback
+model (`fallbacks: "default"`). Without the SDK or a key, the Ask box explains what's missing and the rest
+of the app works as before.
 
 ### The map file
 
@@ -133,6 +175,7 @@ state has a shape. Attribution is shown under the map, as CC BY 4.0 requires.
 
 ## Not in the prototype yet
 
-- Saved question library, change over more than two years at once (use Year in "by" for a trend)
+- Change over more than two years at once (use Year in "by" for a trend)
+- Saved questions have no owners or permissions: anyone using the server can delete any of them
 - Typing a question in plain English
 - Deployment: the server only listens on your own machine (127.0.0.1) and has no login

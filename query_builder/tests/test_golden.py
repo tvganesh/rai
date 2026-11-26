@@ -207,3 +207,19 @@ def test_map_lookup_covers_every_state_and_spelling(model, con):
                             "UNION SELECT DISTINCT state_name FROM udise_state WHERE state_code <> 0"):
         assert name in names, name
     assert {"Daman & Diu", "Dadra & Nagar Haveli"} <= set(next(s for s in states if s["code"] == 25)["names"])
+
+
+# ------------------------------------------------------------ school level
+def test_school_levels_add_up_to_the_totals(run, con):
+    rows, _ = run(spec(show=["enrolment", "teachers", "schools"], by=["school_level"]))
+    (e, t, s), = ref(con, """SELECT enrolment_total, teachers_total, schools_total FROM udise_state
+                             WHERE state_code = 0 AND sector = 'All' AND management = 'All' AND school_type = 'All'""")
+    assert len(rows) == 4
+    assert (sum(r["enrolment"] for r in rows), sum(r["teachers"] for r in rows), sum(r["schools"] for r in rows)) == (e, t, s)
+
+
+def test_school_level_matches_the_level_columns(run, con):
+    rows, _ = run(spec(show=["enrolment", "pupil_teacher_ratio"], by=["state"], filters={"school_level": ["Secondary"]}))
+    want = dict(ref(con, """SELECT state_name, enrolment_secondary FROM udise_state
+                            WHERE state_code <> 0 AND sector = 'All' AND management = 'All' AND school_type = 'All'"""))
+    assert {r["state"]: r["enrolment"] for r in rows} == want

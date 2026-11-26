@@ -8,7 +8,7 @@ Every table and column name is **lowercase snake_case**.
 ```sh
 cd RAI
 python3 -m venv .venv && .venv/bin/pip install duckdb     # once
-.venv/bin/python warehouse/build_duckdb.py                # ~3 s; rebuilds rai.duckdb and runs 35 checks
+.venv/bin/python warehouse/build_duckdb.py                # ~3 s; rebuilds rai.duckdb and runs 36 checks
 ```
 
 The build fails (exit code 1) if any check fails: row counts, unique keys, unmapped states,
@@ -103,6 +103,7 @@ For example, `enrolment_primary` counts students in primary-only schools.
 | `v_plfs_state_headline` | State × year × sector × age group for all persons and all social groups: counts plus LFPR, WPR, UR |
 | `v_plfs_by_state_code` | PLFS aggregated to `state_code` (merges code 25), with rates recomputed from counts. Use it to join to UDISE |
 | `v_udise_state` | The three UDISE tables joined 1:1, plus `pupil_teacher_ratio` and `students_per_school` |
+| `v_udise_state_by_level` | `v_udise_state` in long form: one row per `school_level` (Primary, Upper Primary, Secondary, Higher Secondary, plus `'All'` for the total) with `enrolment`, `teachers`, `schools`. The levels add up to `'All'` (checked) |
 | `v_udise_state_leaf` | `v_udise_state` without total rows; safe to sum in any direction |
 | `v_state_labour_and_schools` | Cross-source: latest PLFS round (age 15+, all persons) next to UDISE 2024-25 totals per state and sector. Ladakh has no PLFS values |
 

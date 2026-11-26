@@ -7,7 +7,7 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "
 const clone = o => JSON.parse(JSON.stringify(o));
 const EMPTY = { show: [], by: [], filters: {}, conditions: [], sort: null, top: null, calc: null };
 
-let MODEL, D, MS, VALUES, LATEST, CALCS, MAP_STATES;
+let MODEL, D, MS, VALUES, LATEST, CALCS, MAP_STATES, ASK;
 let spec = clone(EMPTY);
 let display = "auto";
 let tab = "chart";
@@ -251,6 +251,8 @@ function renderControls() {
   $("#undoBtn").disabled = !past.length;
   $("#redoBtn").disabled = !future.length;
   $("#examples").hidden = spec.show.length > 0;
+  $("#savedSection").hidden = spec.show.length > 0 || !SAVED.length;
+  $("#saveBtn").disabled = !spec.show.length;
 }
 
 /* The Calculate control: none, change between two years, or share of a total. Which ones can be switched on
@@ -316,12 +318,13 @@ function describe(s) {
     else if (ed.length > 1) { t(" with education level "); t(joinWords(ed.map(v => vlabel("education", v)), "or"), "q-f"); }
   };
   const udiseQualifier = () => {
-    const mg = f("management"), st = f("school_type");
+    const mg = f("management"), st = f("school_type"), lv = f("school_level");
     const adj = [];
     if (mg.length) adj.push(joinWords(mg.map(v => ph("management", v)), "or"));
     if (st.length) adj.push(joinWords(st.map(v => ph("school_type", v)), "or"));
+    if (lv.length) adj.push(joinWords(lv.map(v => ph("school_level", v)), "or"));
     if (adj.length) { t(" in "); t(adj.join(" "), "q-f"); t(" schools"); }
-    else if (by.includes("management") || by.includes("school_type")) t(" across schools");
+    else if (["management", "school_type", "school_level"].some(d => by.includes(d) || d === across)) t(" across schools");
     else { t(" in "); t("all schools", "q-d", "Totals across every school management and school type. Drag those categories into 'for' to narrow down."); }
   };
   const time = so => {
@@ -1017,6 +1020,119 @@ function toast(msg) {
   clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 1800);
 }
 
+/* ------------------------------------------------------------------ saved questions */
+/* A shared library on the server (saved_questions.json). Each one is re-checked against the current model
+   when listed; one that no longer runs shows why. */
+let SAVED = [];
+const specTags = s => {
+  const tags = [...(s.show || []).map(m => MS[m]?.label || m), ...(s.by || []).map(d => "by " + (D[d]?.label || d))];
+  if (s.calc?.type === "change") tags.push(`change ${s.calc.from || ""} → ${s.calc.to || ""}`.replace(/\s+→\s+$/, ""));
+  else if (s.calc?.type === "share") tags.push("share of total");
+  return tags;
+};
+async function loadSaved() {
+  try {
+    const r = await fetch("/api/saved");
+    SAVED = (await r.json()).questions || [];
+  } catch { SAVED = []; }
+  renderSaved();
+}
+function renderSaved() {
+  $("#savedBtn").textContent = SAVED.length ? `Saved (${SAVED.length})` : "Saved";
+  $("#savedGrid").innerHTML = SAVED.map(q => `<button type="button" class="example${q.problem ? " broken" : ""}" data-saved="${esc(q.id)}"
+      title="${esc(q.problem ? `Can't run now: ${q.problem}` : `Saved ${q.created}`)}"><b>${esc(q.title)}</b>
+      <span class="tags">${specTags(q.spec).map(t => `<span class="tag">${esc(t)}</span>`).join("")}${q.problem ? `<span class="tag warn">needs fixing</span>` : ""}</span></button>`).join("");
+  renderControls();
+}
+function openSaved(id) {
+  const q = SAVED.find(x => x.id === id);
+  if (!q) return;
+  display = q.display || "auto";
+  setSpec({ ...clone(EMPTY), ...clone(q.spec) });
+  if (q.problem) toast("This saved question needs fixing: " + q.problem);
+}
+function openSaveDialog(anchor) {
+  closePopover();
+  popState = { before: clone(spec) };
+  const p = $("#popover");
+  const suggested = last ? titleFor(last) : (describe(spec)?.text || "");
+  p.innerHTML = `<h3>Save this question</h3>
+    <p>Saved questions are shared with everyone who uses this server, and kept in <code>saved_questions.json</code>.</p>
+    <input type="text" id="saveTitle" maxlength="120" value="${esc(suggested.slice(0, 120))}" aria-label="Name">
+    <p id="saveMsg" class="bad" hidden></p>
+    <div class="pop-actions"><span></span><div class="left"><button type="button" class="btn small ghost" id="saveCancel">Cancel</button>
+      <button type="button" class="btn small" id="saveDo">Save</button></div></div>`;
+  placePopover(anchor);
+  const input = $("#saveTitle", p);
+  input.focus(); input.select();
+  const save = async () => {
+    const msg = $("#saveMsg", p);
+    try {
+      const r = await fetch("/api/saved", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: input.value, spec: { ...clone(spec), conditions: spec.conditions.filter(c => c.value !== "") }, display }) });
+      const out = await r.json();
+      if (!r.ok) { msg.textContent = out.error; msg.hidden = false; return; }
+      closePopover();
+      toast(`Saved “${out.title}”`);
+      loadSaved();
+    } catch { msg.textContent = "Can't reach the server."; msg.hidden = false; }
+  };
+  $("#saveDo", p).addEventListener("click", save);
+  input.addEventListener("keydown", e => { if (e.key === "Enter") save(); });
+  $("#saveCancel", p).addEventListener("click", closePopover);
+}
+function openSavedList(anchor) {
+  closePopover();
+  popState = { before: clone(spec) };
+  const p = $("#popover");
+  const draw = () => {
+    p.innerHTML = `<h3>Saved questions</h3>
+      ${SAVED.length ? `<div class="optlist saved-list">${SAVED.map(q => `<div class="saved-row" data-id="${esc(q.id)}">
+          <button type="button" class="linkish saved-open" title="${esc(q.problem ? `Can't run now: ${q.problem}` : `Saved ${q.created}`)}">${esc(q.title)}${q.problem ? " ⚠" : ""}</button>
+          <button type="button" class="x saved-del" aria-label="Delete ${esc(q.title)}">×</button></div>`).join("")}</div>`
+        : `<p>Nothing saved yet. Build a question and press <b>Save</b>.</p>`}
+      <div class="pop-actions"><span></span><button type="button" class="btn small ghost" id="savedClose">Close</button></div>`;
+    $$(".saved-open", p).forEach(b => b.addEventListener("click", () => { const id = b.closest(".saved-row").dataset.id; popState = null; p.hidden = true; openSaved(id); }));
+    $$(".saved-del", p).forEach(b => b.addEventListener("click", () => {
+      const row = b.closest(".saved-row"), q = SAVED.find(x => x.id === row.dataset.id);
+      row.innerHTML = `<span class="saved-confirm">Delete “${esc(q.title)}”?</span>
+        <button type="button" class="linkish" data-yes>Delete</button><button type="button" class="linkish" data-no>Keep</button>`;
+      $("[data-no]", row).addEventListener("click", draw);
+      $("[data-yes]", row).addEventListener("click", async () => {
+        await fetch(`/api/saved/${encodeURIComponent(q.id)}`, { method: "DELETE" });
+        await loadSaved(); draw(); placePopover(anchor);
+      });
+    }));
+    $("#savedClose", p).addEventListener("click", closePopover);
+  };
+  draw();
+  placePopover(anchor);
+}
+
+/* ------------------------------------------------------------------ plain-English questions (Claude) */
+/* The server asks Claude to fill in the slots (ask.py); the result is an ordinary spec, shown in the builder
+   so it can be checked and changed like any other question. */
+async function askClaude(text) {
+  const note = $("#askNote"), btn = $("#askBtn");
+  const say = (msg, cls = "") => { note.hidden = !msg; note.className = "ask-note " + cls; note.textContent = msg; };
+  if (!text.trim()) return;
+  btn.disabled = true; btn.textContent = "Asking…";
+  say("Claude is reading your question…", "busy");
+  try {
+    const r = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    const out = await r.json();
+    if (!r.ok) { say(out.error, "bad"); return; }
+    if (!out.spec) { say(out.note, "bad"); return; }
+    display = out.display || "auto";
+    setSpec({ ...clone(EMPTY), ...out.spec });
+    const bits = [];
+    if (out.note) bits.push(out.note);
+    if (out.problem) bits.push(`It still needs a change: ${out.problem}`);
+    say((bits.join(" ") || "Done.") + " Check the question below; you can change any part of it.", out.problem ? "bad" : "");
+  } catch { say("Can't reach the local server.", "bad"); }
+  finally { btn.disabled = false; btn.textContent = "Ask"; }
+}
+
 /* ------------------------------------------------------------------ events */
 function wire() {
   $("#fieldSearch").addEventListener("input", renderLibrary);
@@ -1075,7 +1191,7 @@ function wire() {
   });
   document.addEventListener("mousedown", e => {
     const p = $("#popover");
-    if (!p.hidden && !p.contains(e.target) && !e.target.closest(".chip, [data-add]")) closePopover();
+    if (!p.hidden && !p.contains(e.target) && !e.target.closest(".chip, [data-add], #saveBtn, #savedBtn")) closePopover();
   });
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") closePopover();
@@ -1143,6 +1259,10 @@ function wire() {
     catch { const r = document.createRange(); r.selectNodeContents($("#sql")); getSelection().removeAllRanges(); getSelection().addRange(r); }
   });
   $("#csvBtn").addEventListener("click", downloadCsv);
+  $("#saveBtn").addEventListener("click", e => openSaveDialog(e.currentTarget));
+  $("#savedBtn").addEventListener("click", e => openSavedList(e.currentTarget));
+  $("#savedGrid").addEventListener("click", e => { const b = e.target.closest("[data-saved]"); if (b) openSaved(b.dataset.saved); });
+  $("#askForm").addEventListener("submit", e => { e.preventDefault(); askClaude($("#askText").value); });
   window.addEventListener("hashchange", () => { readHash(); render(); scheduleRun(); });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => last && renderChart(last));
   window.addEventListener("resize", () => { clearTimeout(wire.r); wire.r = setTimeout(() => last && renderChart(last), 150); });
@@ -1173,6 +1293,7 @@ function renderExamples() {
     OPS = MODEL.rules.condition_ops;
     CALCS = MODEL.rules.calculations || {};
     MAP_STATES = p.map_states || [];
+    ASK = p.ask || { enabled: false };
   } catch {
     document.body.innerHTML = `<div class="empty error" style="min-height:100vh"><div><span class="etitle">Can't reach the local server</span>Start it with <code>.venv/bin/python query_builder/server.py</code> and reload this page.</div></div>`;
     return;
@@ -1182,7 +1303,13 @@ function renderExamples() {
   try { open = localStorage.getItem("rai.showSql") === "1"; } catch { /* storage unavailable */ }
   setSqlOpen(open, false);
   renderExamples();
+  if (!ASK.enabled) {
+    $("#askText").disabled = $("#askBtn").disabled = true;
+    $("#askText").placeholder = "Typing a question isn't available on this server";
+    $("#askNote").hidden = false; $("#askNote").className = "ask-note"; $("#askNote").textContent = ASK.reason || "";
+  }
   wire();
+  loadSaved();
   render();
   run();
 })();

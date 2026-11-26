@@ -241,6 +241,20 @@ FROM udise_enrolment e
 JOIN udise_teachers t USING (state_code, year, sector, management, school_type)
 JOIN udise_schools  s USING (state_code, year, sector, management, school_type)""",
 
+"v_udise_state_by_level": """
+-- v_udise_state in long form: one row per school level (the school's category, by the highest class
+-- it teaches - not the pupils' grade), plus school_level = 'All' for the totals. The levels add up to 'All'.
+SELECT state_code, state_name, year, year_start, sector, management, school_type, school_level,
+       enrolment, teachers, schools
+FROM v_udise_state
+CROSS JOIN LATERAL (VALUES
+  ('Primary',          enrolment_primary,          teachers_primary,          schools_primary),
+  ('Upper Primary',    enrolment_upper_primary,    teachers_upper_primary,    schools_upper_primary),
+  ('Secondary',        enrolment_secondary,        teachers_secondary,        schools_secondary),
+  ('Higher Secondary', enrolment_higher_secondary, teachers_higher_secondary, schools_higher_secondary),
+  ('All',              enrolment_total,            teachers_total,            schools_total)
+) AS lv(school_level, enrolment, teachers, schools)""",
+
 "v_udise_state_leaf": """
 -- UDISE with every total row removed; safe to sum in any direction.
 SELECT * FROM v_udise_state
@@ -320,9 +334,15 @@ def checks(con):
     check("published LFPR and UR equal the counts' ratio (±0.01)", worst[0] < 0.011 and worst[1] < 0.011,
           f"max diff LFPR {worst[0]:.4f}, UR {worst[1]:.4f}")
 
-    bad = con.execute("""SELECT count(*) FROM udise_schools WHERE schools_total <>
-                         schools_primary + schools_upper_primary + schools_secondary + schools_higher_secondary""").fetchone()[0]
-    check("UDISE level columns add up to the total", bad == 0)
+    bad = con.execute("""SELECT count(*) FROM v_udise_state WHERE
+        enrolment_total <> enrolment_primary + enrolment_upper_primary + enrolment_secondary + enrolment_higher_secondary
+     OR teachers_total <> teachers_primary + teachers_upper_primary + teachers_secondary + teachers_higher_secondary
+     OR schools_total <> schools_primary + schools_upper_primary + schools_secondary + schools_higher_secondary""").fetchone()[0]
+    check("UDISE level columns add up to the total (enrolment, teachers, schools)", bad == 0, f"{bad} rows off")
+    n, off = con.execute("""SELECT count(*), count(*) FILTER (WHERE s <> t) FROM (
+        SELECT sum(enrolment) FILTER (WHERE school_level <> 'All') s, sum(enrolment) FILTER (WHERE school_level = 'All') t
+        FROM v_udise_state_by_level GROUP BY state_code, sector, management, school_type)""").fetchone()
+    check("UDISE by-level view: 5 rows per key, levels add up to 'All'", n == 2050 and off == 0, f"{n:,} keys, {off} off")
     n = con.execute("SELECT count(*) FROM v_udise_state").fetchone()[0]
     check("UDISE tables join 1:1", n == 2050, f"{n:,} joined rows")
     miss = con.execute("SELECT string_agg(state_name, ', ') FROM v_state_labour_and_schools WHERE lfpr IS NULL AND sector = 'All'").fetchone()[0]

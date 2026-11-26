@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "questions": [
+    {
+      "id": "aa82506ff9ea",
+      "title": "Unemployment rate and Self-employed share by State and Region and Sex",
+      "spec": {
+        "show": [
+          "unemployment_rate",
+          "self_employed_share"
+        ],
+        "by": [
+          "state",
+          "region",
+          "sex"
+        ]
+      },
+      "display": "scatter",
+      "created": "2026-11-26 20:34"
+    }
+  ]
+}

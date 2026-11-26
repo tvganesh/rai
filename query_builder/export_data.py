@@ -16,7 +16,9 @@ TABLES = {
     "plfs_india_education": "SELECT * FROM plfs_india_education",
     "plfs_state": "SELECT * FROM plfs_state",
     "plfs_state_education": "SELECT * FROM plfs_state_education",
-    "udise_state": "SELECT * FROM v_udise_state",
+    # enrolment / teachers / schools: the same names in both UDISE tables, so one formula works on either
+    "udise_state": "SELECT *, enrolment_total AS enrolment, teachers_total AS teachers, schools_total AS schools FROM v_udise_state",
+    "udise_state_level": "SELECT * FROM v_udise_state_by_level",
 }
 
 os.makedirs(OUT, exist_ok=True)
