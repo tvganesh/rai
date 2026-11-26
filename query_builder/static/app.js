@@ -1,0 +1,922 @@
+// RAI Question Builder — UI prototype.
+// The page edits a small JSON "spec"; the Python server compiles it to SQL (compiler.py) and runs it.
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const CROSS = new Set(["state", "sector"]);
+const EMPTY = { show: [], by: [], filters: {}, conditions: [], sort: null, top: null };
+
+let MODEL, D, MS, VALUES, LATEST;
+let spec = clone(EMPTY);
+let display = "auto";
+let tab = "chart";
+let chartMeasure = null;
+let last = null;            // last successful result
+let past = [], future = [];
+let drag = null;
+
+/* ------------------------------------------------------------------ model helpers */
+const srcLabel = s => MODEL.sources[s].label.toLowerCase();
+const vlabel = (dim, v) => (D[dim].value_labels || {})[v] ?? v;
+const sourcesOf = s => [...new Set(s.show.map(m => MS[m].source))];
+function valuesFor(dim, s = spec) {
+  const used = sourcesOf(s);
+  const srcs = D[dim].sources.filter(x => !used.length || used.includes(x));
+  const out = [];
+  for (const x of srcs) for (const v of VALUES[dim][x] || []) if (!out.includes(v)) out.push(v);
+  return out;
+}
+const isSingle = (dim, s = spec) => !!D[dim].single_unless_by && !s.by.includes(dim);
+
+/* Mirrors the server's validation so fields can be greyed out before anyone drops them. */
+function check(s) {
+  const src = sourcesOf(s);
+  const cross = src.length > 1;
+  if (s.by.length > 3) return "Use at most three categories in 'by'.";
+  for (const d of s.by) {
+    const miss = src.find(x => !D[d].sources.includes(x));
+    if (miss) return `${D[d].label} isn't available for ${srcLabel(miss)} data.`;
+    if (cross && !CROSS.has(d)) return `Labour and school data can only be compared by State or Area.`;
+  }
+  for (const d of Object.keys(s.filters)) {
+    if (src.length && !D[d].sources.some(x => src.includes(x)))
+      return `The ${D[d].label} filter doesn't apply to ${src.map(srcLabel).join(" or ")} numbers.`;
+  }
+  return null;
+}
+const withShow = (s, m) => { s = clone(s); if (!s.show.includes(m)) s.show.push(m); return s; };
+const withBy = (s, d) => { s = clone(s); if (!s.by.includes(d)) s.by.push(d); return s; };
+const withFilter = (s, d) => { s = clone(s); if (!s.filters[d]) s.filters[d] = []; return s; };
+function removeFrom(s, zone, id) {
+  s = clone(s);
+  if (zone === "show") {
+    s.show = s.show.filter(m => m !== id);
+    s.conditions = s.conditions.filter(c => c.measure !== id);
+  } else if (zone === "by") {
+    s.by = s.by.filter(d => d !== id);
+  } else if (zone === "for") {
+    if (id.startsWith("cond:")) s.conditions.splice(+id.slice(5), 1);
+    else delete s.filters[id];
+  }
+  if (s.sort && !s.show.includes(s.sort.field) && !s.by.includes(s.sort.field)) s.sort = null;
+  return s;
+}
+function canDrop(dr, zone) {
+  if (!dr || dr.from === zone) return false;
+  const base = dr.from ? removeFrom(spec, dr.from, dr.id) : spec;
+  if (zone === "show") return dr.kind === "measure" && !base.show.includes(dr.id) && !check(withShow(base, dr.id));
+  if (zone === "by") return dr.kind === "dim" && !base.by.includes(dr.id) && base.by.length < 3 && !check(withBy(base, dr.id));
+  if (zone === "for") {
+    if (dr.kind === "dim") return !(dr.id in base.filters) && !check(withFilter(base, dr.id));
+    return !check(withShow(base, dr.id));
+  }
+  return false;
+}
+function fieldState(kind, id) {
+  if (kind === "measure") {
+    if (spec.show.includes(id)) return { ok: true, used: "in Show" };
+    const r = check(withShow(spec, id));
+    return { ok: !r, reason: r };
+  }
+  const used = spec.by.includes(id) ? "in by" : id in spec.filters ? "filter" : "";
+  const rBy = check(withBy(spec, id)), rF = check(withFilter(spec, id));
+  return { ok: !rBy || !rF, reason: rBy && rF ? rBy : null, used };
+}
+
+/* ------------------------------------------------------------------ state changes */
+function setSpec(next, { record = true } = {}) {
+  if (record) { past.push(clone(spec)); if (past.length > 100) past.shift(); future = []; }
+  spec = next;
+  writeHash();
+  render();
+  scheduleRun();
+}
+function undo() { if (!past.length) return; future.push(clone(spec)); spec = past.pop(); writeHash(); render(); scheduleRun(); }
+function redo() { if (!future.length) return; past.push(clone(spec)); spec = future.pop(); writeHash(); render(); scheduleRun(); }
+
+function writeHash() {
+  const payload = { ...spec, display };
+  const h = spec.show.length || spec.by.length || Object.keys(spec.filters).length ? "#q=" + encodeURIComponent(JSON.stringify(payload)) : "";
+  history.replaceState(null, "", location.pathname + h);
+}
+function readHash() {
+  const m = location.hash.match(/^#q=(.*)$/);
+  if (!m) return;
+  try {
+    const p = JSON.parse(decodeURIComponent(m[1]));
+    spec = { ...clone(EMPTY), ...p };
+    delete spec.display;
+    display = p.display || "auto";
+  } catch { /* ignore a broken link */ }
+}
+
+/* Apply an add from a drop or click. */
+function addTo(zone, kind, id, from = null) {
+  let base = from ? removeFrom(spec, from, id) : clone(spec);
+  if (zone === "show") base = withShow(base, id);
+  else if (zone === "by") base = withBy(base, id);
+  else if (zone === "for") {
+    if (kind === "dim") base = withFilter(base, id);
+    else { base = withShow(base, id); base.conditions.push({ measure: id, op: ">", value: "" }); }
+  }
+  setSpec(base);
+  if (zone === "for") {
+    requestAnimationFrame(() => {
+      const chip = kind === "dim" ? $(`#zone-for .chip[data-id="${id}"]`) : $$("#zone-for .chip[data-cond]").pop();
+      if (chip) kind === "dim" ? openValues(id, chip) : openCondition(+chip.dataset.cond, chip);
+    });
+  }
+}
+function clickField(kind, id) {
+  if (kind === "measure") { if (!spec.show.includes(id) && !check(withShow(spec, id))) addTo("show", kind, id); return; }
+  if (!spec.by.includes(id) && spec.by.length < 3 && !check(withBy(spec, id))) addTo("by", kind, id);
+  else if (!(id in spec.filters) && !check(withFilter(spec, id))) addTo("for", kind, id);
+}
+
+/* ------------------------------------------------------------------ library */
+function renderLibrary() {
+  const q = $("#fieldSearch").value.trim().toLowerCase();
+  const match = o => !q || o.label.toLowerCase().includes(q) || (o.description || "").toLowerCase().includes(q);
+  const field = (kind, id, o, src) => {
+    if (!match(o)) return "";
+    const st = fieldState(kind, id);
+    const tip = (o.description || "") + (st.reason ? `\n\nCan't add now: ${st.reason}` : "");
+    return `<button type="button" class="field ${kind === "measure" ? "measure" : "dim"} ${st.ok ? "" : "off"} ${st.used ? "inuse" : ""}"
+      draggable="${st.ok}" data-kind="${kind}" data-id="${id}" title="${esc(tip)}" aria-disabled="${!st.ok}">
+      <span class="glyph" aria-hidden="true">${kind === "measure" ? "#" : "≡"}</span>
+      <span class="flabel">${esc(o.label)}</span>${st.used ? `<span class="used">${st.used}</span>` : ""}</button>`;
+  };
+  const group = (title, dot, items) => {
+    const html = items.join("");
+    return html ? `<div class="lib-group"><h3><span class="sdot ${dot}"></span>${title}</h3><div class="lib-list">${html}</div></div>` : "";
+  };
+  const measures = src => Object.entries(MS).filter(([, m]) => m.source === src).map(([id, m]) => field("measure", id, m));
+  const dims = pred => Object.entries(D).filter(([, d]) => pred(d.sources)).map(([id, d]) => field("dim", id, d));
+  const both = s => s.includes("plfs") && s.includes("udise");
+  $("#library").innerHTML =
+    group("Labour market numbers", "plfs", measures("plfs")) +
+    group("School numbers", "udise", measures("udise")) +
+    group("Categories in both", "both", dims(both)) +
+    group("Labour market categories", "plfs", dims(s => !both(s) && s.includes("plfs"))) +
+    group("School categories", "udise", dims(s => !both(s) && s.includes("udise")));
+}
+
+/* ------------------------------------------------------------------ zones */
+function filterText(dim) {
+  const vals = spec.filters[dim] || [];
+  if (!vals.length) {
+    if (spec.by.includes(dim)) return `${D[dim].label}: all`;
+    return `${D[dim].label}: choose…`;
+  }
+  const first = vlabel(dim, vals[0]);
+  return `${D[dim].label}: ${first}${vals.length > 1 ? ` +${vals.length - 1}` : ""}`;
+}
+const OPS = { ">": "more than", ">=": "at least", "<": "less than", "<=": "at most", "=": "equal to" };
+function renderZones() {
+  const chip = (cls, id, label, opts = {}) => `<span class="chip ${cls}" draggable="${opts.drag !== false}" data-id="${esc(id)}" data-zone="${opts.zone}" data-kind="${opts.kind}"
+      ${opts.cond != null ? `data-cond="${opts.cond}"` : ""} title="${esc(opts.title || "")}">
+      ${opts.src ? `<span class="src ${opts.src}" aria-hidden="true"></span>` : ""}
+      <span class="clabel" tabindex="0" role="button">${esc(label)}</span>
+      <button type="button" class="x" aria-label="Remove ${esc(label)}">×</button></span>`;
+  const add = zone => `<button type="button" class="add-btn" data-add="${zone}">+ Add</button>`;
+  const ph = t => `<span class="placeholder">${t}</span>`;
+
+  $("#zone-show").innerHTML = (spec.show.length
+    ? spec.show.map(m => chip("measure", m, MS[m].label, { zone: "show", kind: "measure", src: MS[m].source, title: MS[m].description })).join("")
+    : ph("Drag a number here, such as Unemployment rate")) + add("show");
+
+  $("#zone-by").innerHTML = (spec.by.length
+    ? spec.by.map(d => {
+        const n = (spec.filters[d] || []).length;
+        return chip("dim", d, D[d].label + (n ? ` (${n} picked)` : ""), { zone: "by", kind: "dim", title: "Click to choose which values to include" });
+      }).join("")
+    : ph("Drag a category to split the results, such as State or Year")) + add("by");
+
+  const filterDims = Object.keys(spec.filters).filter(d => !spec.by.includes(d));
+  const conds = spec.conditions.map((c, i) => chip("filter" + (c.value === "" ? " empty" : ""), `cond:${i}`,
+    `${MS[c.measure].label} ${OPS[c.op]} ${c.value === "" ? "…" : c.value}${MS[c.measure].unit === "%" && c.value !== "" ? "%" : ""}`,
+    { zone: "for", kind: "cond", cond: i, drag: false }));
+  $("#zone-for").innerHTML = (filterDims.length || conds.length
+    ? filterDims.map(d => chip("filter" + ((spec.filters[d] || []).length ? "" : " empty"), d, filterText(d), { zone: "for", kind: "dim", title: D[d].description })).join("") + conds.join("")
+    : ph("Drag a category to narrow down, or a number to set a condition")) + add("for");
+}
+
+function renderControls() {
+  const opts = [`<option value="">Automatic</option>`]
+    .concat(spec.show.map(m => `<option value="${m}">${esc(MS[m].label)}</option>`))
+    .concat(spec.by.map(d => `<option value="${d}">${esc(D[d].label)}</option>`));
+  $("#sortField").innerHTML = opts.join("");
+  $("#sortField").value = spec.sort?.field || "";
+  const isMeasure = spec.sort && MS[spec.sort.field];
+  $("#sortDir").hidden = !spec.sort;
+  if (spec.sort) $("#sortDir").textContent = isMeasure ? (spec.sort.dir === "desc" ? "Highest first ↓" : "Lowest first ↑") : (spec.sort.dir === "desc" ? "Z → A" : "A → Z");
+  $("#topN").value = spec.top || "";
+
+  const dims = spec.by;
+  const types = [
+    ["auto", "Auto", true],
+    ["bar", "Bar", dims.length >= 1],
+    ["line", "Line", dims.includes("year")],
+    ["scatter", "Scatter", spec.show.length >= 2 && dims.length >= 1],
+  ];
+  if (!types.find(t => t[0] === display)?.[2]) display = "auto";
+  $("#display").innerHTML = types.map(([id, label, ok]) =>
+    `<button type="button" data-display="${id}" aria-pressed="${display === id}" ${ok ? "" : "disabled"}>${label}</button>`).join("");
+
+  $("#undoBtn").disabled = !past.length;
+  $("#redoBtn").disabled = !future.length;
+  $("#examples").hidden = spec.show.length > 0;
+}
+
+/* ------------------------------------------------------------------ natural-language question */
+const joinWords = (a, w = "and") => a.length <= 1 ? (a[0] || "") : a.slice(0, -1).join(", ") + ` ${w} ` + a.at(-1);
+const plural = w => /(s|x|sh|ch)$/.test(w) ? w + "es" : w + "s";
+function describe(s) {
+  if (!s.show.length && !s.by.length && !Object.keys(s.filters).length) return null;
+  const T = [];
+  const t = (text, cls = "", tip = "") => T.push({ text, cls, tip });
+  const ph = (d, v) => (D[d].phrases || {})[v] ?? vlabel(d, v);
+  const src = sourcesOf(s);
+  const cross = src.length > 1;
+  const by = [...s.by];
+  for (const [d, v] of Object.entries(s.filters)) if (D[d].single_unless_by && v.length > 1 && !by.includes(d)) by.push(d);
+  for (const d of [...by]) if ((s.filters[d] || []).length === 1) by.splice(by.indexOf(d), 1);
+  const short = (d, v) => String(vlabel(d, v)).replace(/\s*\(.*\)$/, "");
+  const f = d => (by.includes(d) ? [] : (s.filters[d] || []));
+  const mPhrase = m => MS[m].phrase || MS[m].label.toLowerCase();
+
+  const plfsQualifier = () => {
+    const sex = f("sex");
+    t(" among ");
+    if (sex.length === 1) t(ph("sex", sex[0]), "q-f"); else t("people");
+    if (!by.includes("age_group")) {
+      const a = f("age_group")[0];
+      t(" ");
+      if (a) t(ph("age_group", a), "q-f");
+      else t(ph("age_group", D.age_group.default), "q-d", "Default age band. Drag Age group into 'for' to change it.");
+    }
+    const sg = f("social_group");
+    if (sg.length) { t(" from the "); t(joinWords(sg), "q-f"); t(sg.length > 1 ? " groups" : " group"); }
+    const ed = f("education");
+    if (ed.length === 1) { t(" "); t(ph("education", ed[0]), "q-f"); }
+    else if (ed.length > 1) { t(" with education level "); t(joinWords(ed.map(v => vlabel("education", v)), "or"), "q-f"); }
+  };
+  const udiseQualifier = () => {
+    const mg = f("management"), st = f("school_type");
+    const adj = [];
+    if (mg.length) adj.push(joinWords(mg.map(v => ph("management", v)), "or"));
+    if (st.length) adj.push(joinWords(st.map(v => ph("school_type", v)), "or"));
+    if (adj.length) { t(" in "); t(adj.join(" "), "q-f"); t(" schools"); }
+    else if (by.includes("management") || by.includes("school_type")) t(" across schools");
+    else { t(" in "); t("all schools", "q-d", "Totals across every school management and school type. Drag those categories into 'for' to narrow down."); }
+  };
+  const time = so => {
+    if (by.includes("year")) return;
+    const yv = f("year").filter(v => (VALUES.year[so] || []).includes(v));
+    t(" in ");
+    if (yv.length) t(yv[0], "q-f");
+    else t(LATEST[so], "q-d", `Latest ${MODEL.sources[so].label.toLowerCase()} data. Drag Year into 'for' to pick another year.`);
+  };
+  const place = () => {
+    const area = f("sector");
+    const areaWord = area.length === 1 ? area[0].toLowerCase() : null;
+    if (!by.includes("state")) {
+      const sv = f("state");
+      t(" in ");
+      if (sv.length) {
+        if (areaWord) { t(`${areaWord} areas`, "q-f"); t(" of "); }
+        t(sv.length <= 3 ? joinWords(sv) : `${sv.length} selected states`, "q-f");
+      } else {
+        if (areaWord) { t(areaWord, "q-f"); t(" "); }
+        t("India", "q-d", "All of India. Drag State into 'by' or 'for' to look at states.");
+      }
+    } else if (areaWord) { t(" in "); t(`${areaWord} areas`, "q-f"); }
+  };
+
+  t("What was ");
+  if (!src.length) {
+    t("___", "q-blank", "Drag a number into Show to complete the question");
+    place();
+  } else {
+    src.forEach((so, i) => {
+      if (i) t(", alongside ");
+      const ms = s.show.filter(m => MS[m].source === so);
+      ms.forEach((m, j) => { if (j) t(j === ms.length - 1 ? " and " : ", "); t(mPhrase(m), "q-m"); });
+      if (so === "plfs") plfsQualifier(); else udiseQualifier();
+      if (!cross) place();
+      time(so);
+    });
+    if (cross) { const n = T.length; t(","); place(); if (T.length === n + 1) T.pop(); }
+  }
+  if (by.length) {
+    const [first, ...rest] = by;
+    const picked = s.filters[first] || [];
+    t(", ");
+    if (picked.length && picked.length <= 3) { t("for "); t(joinWords(picked.map(v => short(first, v))), "q-b"); }
+    else if (picked.length) t(`for each of ${picked.length} selected ${plural(D[first].by_phrase)}`, "q-b");
+    else t(`for each ${D[first].by_phrase}`, "q-b");
+    if (rest.length) {
+      t(", split by ");
+      rest.forEach((d, i) => {
+        if (i) t(i === rest.length - 1 ? " and " : ", ");
+        const n = (s.filters[d] || []).length;
+        t(D[d].by_phrase + (n ? `: ${joinWords(s.filters[d].map(v => short(d, v)))}` : ""), "q-b");
+      });
+    }
+  }
+  const conds = s.conditions.filter(c => c.value !== "" && c.value != null && s.show.includes(c.measure));
+  if (conds.length) {
+    t(", only where ");
+    conds.forEach((c, i) => {
+      if (i) t(i === conds.length - 1 ? " and " : ", ");
+      const u = MS[c.measure].unit === "%" ? "%" : "";
+      const v = MS[c.measure].format === "count" ? Number(c.value).toLocaleString("en-IN") : c.value;
+      t(`${mPhrase(c.measure)} is ${OPS[c.op]} ${v}${u}`, "q-f");
+    });
+  }
+  t("?");
+
+  // ordering and limit, in the same paragraph
+  const more = [];
+  const sf = s.sort?.field, dir = s.sort?.dir;
+  const mshort = m => MS[m].label.toLowerCase();
+  if (s.top) {
+    if (sf && MS[sf]) more.push(`Top ${s.top}, ${dir === "desc" ? "highest" : "lowest"} ${mshort(sf)} first.`);
+    else if (sf) more.push(`First ${s.top}, sorted by ${D[sf].by_phrase}${dir === "desc" ? " (Z to A)" : ""}.`);
+    else if (by.includes("year") || !s.show.length) more.push(`First ${s.top} rows.`);
+    else more.push(`Top ${s.top}, highest ${mshort(s.show[0])} first.`);
+  } else if (sf && MS[sf]) more.push(`Sorted from ${dir === "desc" ? "highest to lowest" : "lowest to highest"} ${mshort(sf)}.`);
+  else if (sf) more.push(`Sorted by ${D[sf].by_phrase}${dir === "desc" ? " (Z to A)" : ""}.`);
+
+  if (more.length) t(" " + more.join(" "), "q-o");
+  const html = T.map(x => x.cls ? `<span class="q ${x.cls}"${x.tip ? ` title="${esc(x.tip)}"` : ""}>${esc(x.text)}</span>` : esc(x.text)).join("");
+  const text = T.map(x => x.text).join("");
+  return { html, text, more: "" };
+}
+function renderQuestion() {
+  const q = describe(spec);
+  const el = $("#qText");
+  if (!q) {
+    el.className = "q-text placeholder";
+    el.textContent = "Drag fields into the slots below, or pick an example, and your question will be written out here.";
+    $("#qMore").textContent = "";
+    $("#qKey").hidden = true;
+    return;
+  }
+  el.className = "q-text";
+  el.innerHTML = q.html;
+  $("#qMore").textContent = q.more;
+  $("#qKey").hidden = false;
+}
+
+function render() {
+  renderLibrary();
+  renderZones();
+  renderControls();
+  renderQuestion();
+}
+
+/* ------------------------------------------------------------------ popovers */
+let popState = null;
+function closePopover() {
+  const p = $("#popover");
+  if (p.hidden) return;
+  p.hidden = true;
+  if (popState && JSON.stringify(popState.before) !== JSON.stringify(spec)) {
+    past.push(popState.before); future = [];
+    // a filter left empty in 'for' is removed when the picker closes
+    const d = popState.dim;
+    if (d && d in spec.filters && !spec.filters[d].length && !spec.by.includes(d)) { delete spec.filters[d]; writeHash(); scheduleRun(); }
+  } else if (popState?.dim && !spec.by.includes(popState.dim) && spec.filters[popState.dim]?.length === 0) {
+    delete spec.filters[popState.dim]; writeHash(); scheduleRun();
+  }
+  if (popState?.cond != null && spec.conditions[popState.cond]?.value === "") {
+    spec.conditions.splice(popState.cond, 1); writeHash(); scheduleRun();
+  }
+  popState = null;
+  render();
+}
+function placePopover(anchor) {
+  const p = $("#popover");
+  p.hidden = false;
+  const r = anchor.getBoundingClientRect();
+  const w = p.offsetWidth;
+  let left = r.left + window.scrollX;
+  left = Math.min(left, window.scrollX + document.documentElement.clientWidth - w - 12);
+  p.style.left = Math.max(12, left) + "px";
+  p.style.top = r.bottom + window.scrollY + 6 + "px";
+}
+function liveUpdate(mut) {
+  const next = clone(spec);
+  mut(next);
+  spec = next;
+  writeHash();
+  renderZones(); renderControls(); renderLibrary(); renderQuestion();
+  scheduleRun();
+}
+
+function openValues(dim, anchor) {
+  closePopover();
+  popState = { before: clone(spec), dim };
+  const d = D[dim];
+  const vals = valuesFor(dim);
+  const single = isSingle(dim);
+  const sel = new Set(spec.filters[dim] || []);
+  const p = $("#popover");
+  const def = dim === "year" ? `Latest (${[...new Set(sourcesOf(spec).map(s => LATEST[s]))].join(" / ") || LATEST.plfs})` :
+              d.default ? `${vlabel(dim, d.default)} (default)` : null;
+  const inBy = spec.by.includes(dim);
+  p.innerHTML = `
+    <h3>${esc(d.label)}</h3>
+    <p>${esc(single ? (d.description || "") : inBy ? "Pick the values to show as rows. None picked means all." : "Pick one or more. Several values are combined into one figure.")}</p>
+    ${vals.length > 8 ? `<input type="search" id="popSearch" placeholder="Search ${esc(d.label.toLowerCase())}">` : ""}
+    <div class="optlist" id="optlist">
+      ${single && def ? `<label><input type="radio" name="pv" value="" ${sel.size ? "" : "checked"}> ${esc(def)}</label>` : ""}
+      ${vals.map(v => `<label data-v="${esc(String(v).toLowerCase())}"><input type="${single ? "radio" : "checkbox"}" name="pv" value="${esc(v)}" ${sel.has(v) ? "checked" : ""}> ${esc(vlabel(dim, v))}</label>`).join("")}
+    </div>
+    <div class="pop-actions">
+      <div class="left">${single ? "" : `<button type="button" class="linkish" id="pvAll">All</button><button type="button" class="linkish" id="pvNone">None</button>`}
+        ${dim in spec.filters && !inBy ? `<button type="button" class="linkish" id="pvRemove">Remove filter</button>` : ""}</div>
+      <button type="button" class="btn small" id="pvDone">Done</button>
+    </div>`;
+  placePopover(anchor);
+  const apply = () => {
+    const picked = $$("#optlist input:checked", p).map(i => i.value).filter(Boolean);
+    liveUpdate(s => { s.filters[dim] = picked; if (!picked.length && inBy) delete s.filters[dim]; });
+  };
+  $$("#optlist input", p).forEach(i => i.addEventListener("change", apply));
+  $("#popSearch", p)?.addEventListener("input", e => {
+    const q = e.target.value.toLowerCase();
+    $$("#optlist label[data-v]", p).forEach(l => { l.hidden = !l.dataset.v.includes(q); });
+  });
+  $("#pvAll", p)?.addEventListener("click", () => { $$("#optlist input", p).forEach(i => { if (!i.closest("label").hidden) i.checked = true; }); apply(); });
+  $("#pvNone", p)?.addEventListener("click", () => { $$("#optlist input", p).forEach(i => (i.checked = false)); apply(); });
+  $("#pvRemove", p)?.addEventListener("click", () => { liveUpdate(s => delete s.filters[dim]); closePopover(); });
+  $("#pvDone", p).addEventListener("click", closePopover);
+  ($("#popSearch", p) || $("#optlist input", p))?.focus();
+}
+
+/* Accepts "10", "10%", ">10", ">= 10 %", "more than 10", "1,00,000". Returns {op, value} or null. */
+function parseCondition(txt) {
+  const t = String(txt).trim().toLowerCase().replace(/[,%\s]+/g, " ").trim();
+  if (!t) return { op: null, value: "" };
+  const words = [["greater than or equal to", ">="], ["more than or equal to", ">="], ["at least", ">="], ["≥", ">="], [">=", ">="],
+    ["less than or equal to", "<="], ["at most", "<="], ["≤", "<="], ["<=", "<="], ["more than", ">"], ["greater than", ">"],
+    ["over", ">"], ["above", ">"], [">", ">"], ["less than", "<"], ["under", "<"], ["below", "<"], ["<", "<"], ["equal to", "="], ["==", "="], ["=", "="]];
+  let op = null, rest = t;
+  for (const [w, o] of words) if (rest.startsWith(w)) { op = o; rest = rest.slice(w.length).trim(); break; }
+  rest = rest.replace(/ /g, "");
+  if (!/^-?\d*\.?\d+$/.test(rest)) return null;
+  return { op, value: Number(rest) };
+}
+function openCondition(i, anchor) {
+  closePopover();
+  popState = { before: clone(spec), cond: i };
+  const c = spec.conditions[i];
+  const p = $("#popover");
+  p.innerHTML = `
+    <h3>Condition</h3>
+    <p>Keep only rows where the number matches.</p>
+    <select id="cMeasure">${spec.show.map(m => `<option value="${m}" ${m === c.measure ? "selected" : ""}>${esc(MS[m].label)}</option>`).join("")}</select>
+    <div class="cond-row">
+      <select id="cOp">${Object.entries(OPS).map(([k, l]) => `<option value="${k}" ${k === c.op ? "selected" : ""}>${l}</option>`).join("")}</select>
+      <input type="text" inputmode="decimal" id="cVal" value="${esc(c.value)}" placeholder="e.g. 10" autocomplete="off">
+    </div>
+    <p id="cUnit"></p>
+    ${spec.by.length ? "" : `<p class="pop-tip" id="cTip">Tip: with nothing in <b>by</b> there is one row (all of India), so a condition can only keep or hide it.
+      ${["state", "year", "sector"].filter(d => !check(withBy(spec, d))).map(d => `<button type="button" class="linkish" data-addby="${d}">Add ${esc(D[d].label)} to “by”</button>`).join(" · ")}</p>`}
+    <div class="pop-actions"><div class="left"><button type="button" class="linkish" id="cRemove">Remove condition</button></div>
+      <button type="button" class="btn small" id="cDone">Done</button></div>`;
+  placePopover(anchor);
+  const unit = (msg) => {
+    const u = MS[$("#cMeasure", p).value].unit;
+    const el = $("#cUnit", p);
+    el.classList.toggle("bad", !!msg);
+    el.textContent = msg || (u === "%" ? "Unit: %. Type 10 for 10%." : `Unit: ${u}.`);
+  };
+  unit();
+  const apply = () => {
+    const parsed = parseCondition($("#cVal", p).value);
+    if (!parsed) { unit("Type a number, like 10 or >10%."); return; }
+    if (parsed.op) $("#cOp", p).value = parsed.op;
+    liveUpdate(s => { s.conditions[i] = { measure: $("#cMeasure", p).value, op: $("#cOp", p).value, value: parsed.value }; });
+    unit();
+  };
+  $$("[data-addby]", p).forEach(b => b.addEventListener("click", () => {
+    const d = b.dataset.addby;
+    liveUpdate(s => { if (!s.by.includes(d)) s.by.push(d); });
+    $("#cTip", p).hidden = true;
+  }));
+  ["#cMeasure", "#cOp"].forEach(s => $(s, p).addEventListener("change", apply));
+  $("#cVal", p).addEventListener("input", apply);
+  $("#cVal", p).addEventListener("keydown", e => { if (e.key === "Enter") closePopover(); });
+  $("#cRemove", p).addEventListener("click", () => { liveUpdate(s => s.conditions.splice(i, 1)); popState.cond = null; closePopover(); });
+  $("#cDone", p).addEventListener("click", closePopover);
+  $("#cVal", p).focus();
+}
+
+function openAddMenu(zone, anchor) {
+  closePopover();
+  popState = { before: clone(spec) };
+  const items = [];
+  const consider = (kind, id, o) => { if (canDrop({ kind, id, from: null }, zone)) items.push({ kind, id, label: o.label }); };
+  if (zone !== "by") Object.entries(MS).forEach(([id, m]) => consider("measure", id, m));
+  if (zone !== "show") Object.entries(D).forEach(([id, d]) => consider("dim", id, d));
+  const p = $("#popover");
+  p.innerHTML = `<h3>Add to ${zone === "for" ? "filters" : zone === "by" ? "“by”" : "Show"}</h3>
+    ${items.length ? `<div class="optlist">${items.map(it => `<label><button type="button" class="linkish" data-k="${it.kind}" data-i="${it.id}">${it.kind === "measure" ? "#" : "≡"} ${esc(it.label)}</button></label>`).join("")}</div>`
+      : `<p>Nothing else can be added here with the current question.</p>`}
+    <div class="pop-actions"><span></span><button type="button" class="btn small ghost" id="addClose">Close</button></div>`;
+  placePopover(anchor);
+  $$(".optlist button", p).forEach(b => b.addEventListener("click", () => { popState = null; p.hidden = true; addTo(zone, b.dataset.k, b.dataset.i); }));
+  $("#addClose", p).addEventListener("click", closePopover);
+  $(".optlist button", p)?.focus();
+}
+
+/* ------------------------------------------------------------------ running queries */
+let timer = null, seq = 0;
+function scheduleRun() { clearTimeout(timer); timer = setTimeout(run, 120); }
+async function run() {
+  const my = ++seq;
+  const body = $(".res-body");
+  if (!spec.show.length) {
+    last = null;
+    showEmpty("Your results will appear here", "Drag a number into <b>Show</b> to begin, or pick an example above.");
+    $("#resTitle").textContent = "No question yet";
+    $("#resNotes").innerHTML = ""; $("#resMeta").textContent = "";
+    return;
+  }
+  body.classList.add("loading");
+  const payload = clone(spec);
+  payload.conditions = payload.conditions.filter(c => c.value !== "" && c.value != null);
+  try {
+    const res = await fetch("/api/query", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    const out = await res.json();
+    if (my !== seq) return;
+    body.classList.remove("loading");
+    if (!res.ok) { last = null; showEmpty(out.kind === "spec" ? "This question can't be answered yet" : "Something went wrong", esc(out.error), true); return; }
+    last = out;
+    renderResult();
+  } catch (e) {
+    if (my !== seq) return;
+    body.classList.remove("loading");
+    showEmpty("Can't reach the local server", "Start it with <code>.venv/bin/python query_builder/server.py</code> and reload.", true);
+  }
+}
+function showEmpty(title, text, error = false) {
+  $$(".pane").forEach(p => (p.hidden = true));
+  const e = $("#empty");
+  e.hidden = false;
+  e.className = "empty" + (error ? " error" : "");
+  e.innerHTML = `<div><span class="etitle">${title}</span>${text}</div>`;
+  if (error) { $("#resNotes").innerHTML = ""; $("#resMeta").textContent = ""; }
+}
+
+/* ------------------------------------------------------------------ result rendering */
+function fmt(col, v) {
+  if (v == null) return "–";
+  if (col.kind === "dim") return vlabel(col.id, v);
+  if (col.format === "count") return Math.round(v).toLocaleString("en-IN");
+  if (col.format === "ratio") return Number(v).toFixed(1);
+  return Number(v).toFixed(2);
+}
+function titleFor(out) {
+  const ms = spec.show.map(m => MS[m].label);
+  const dims = out.columns.filter(c => c.kind === "dim").map(c => c.label);
+  let t = ms.length > 2 ? ms.slice(0, -1).join(", ") + " and " + ms.at(-1) : ms.join(" and ");
+  if (dims.length) t += " by " + dims.join(" and ");
+  const parts = Object.entries(spec.filters).filter(([d, v]) => v.length && !spec.by.includes(d))
+    .map(([d, v]) => v.length > 2 ? `${D[d].label}: ${v.length} picked` : v.map(x => vlabel(d, x)).join(" + "));
+  return t + (parts.length ? " · " + parts.join(" · ") : "");
+}
+function renderResult() {
+  const out = last;
+  $("#empty").hidden = true;
+  $("#resTitle").textContent = titleFor(out);
+  $("#resNotes").innerHTML = out.notes.map(n => `<span class="note${/different|no year/.test(n) ? " warn" : ""}">${esc(n)}</span>`).join("");
+  $("#resMeta").textContent = `${out.rows.length.toLocaleString()} row${out.rows.length === 1 ? "" : "s"} · ${out.elapsed_ms} ms · ` +
+    out.sources.map(s => `${s.label} (${s.table})`).join(" + ");
+  const q = describe(spec);
+  $("#sql").textContent = (q ? `-- ${q.text}${q.more ? "\n-- " + q.more : ""}\n` : "") + out.sql + ";";
+  renderTable(out);
+  if (!out.rows.length) {
+    explainEmpty();
+    return;
+  }
+  showTab(tab);
+  renderChart(out);
+}
+async function explainEmpty() {
+  const conds = spec.conditions.filter(c => c.value !== "" && c.value != null);
+  if (!conds.length) { showEmpty("No rows match", "Try loosening a filter."); return; }
+  const my = seq;
+  showEmpty("No rows match your condition", "Checking the values…");
+  try {
+    const res = await fetch("/api/query", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...clone(spec), conditions: [], top: null }) });
+    const out = await res.json();
+    if (my !== seq || !res.ok) return;
+    const c = conds[0];
+    const idx = out.columns.findIndex(col => col.id === c.measure);
+    const col = out.columns[idx];
+    const unit = col.unit === "%" ? "%" : "";
+    const vals = out.rows.map(r => r[idx]).filter(v => v != null);
+    const rule = `${OPS[c.op]} ${c.value}${unit}`;
+    let msg;
+    if (out.rows.length === 1 && !spec.by.length) {
+      msg = `${esc(MS[c.measure].label)} for all of India is <b>${esc(fmt(col, vals[0]))}${unit}</b>, which isn't ${esc(rule)}.<br>Add <b>State</b> (or another category) to <b>by</b> to see which ones are ${esc(rule)}.`;
+    } else if (vals.length) {
+      msg = `None of the ${out.rows.length} rows has ${esc(MS[c.measure].label.toLowerCase())} ${esc(rule)}. The values run from <b>${esc(fmt(col, Math.min(...vals)))}${unit}</b> to <b>${esc(fmt(col, Math.max(...vals)))}${unit}</b>.`;
+    } else msg = "Try loosening a filter or condition.";
+    showEmpty("No rows match your condition", `<span class="empty-msg">${msg}</span>`);
+  } catch { /* keep the generic message */ }
+}
+function showTab(t) {
+  tab = t;
+  $$(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === t));
+  $$(".pane").forEach(p => (p.hidden = p.dataset.pane !== t));
+  if (last && !last.rows.length) $$(".pane").forEach(p => (p.hidden = true));
+  if (t === "chart" && last) renderChart(last);
+}
+function renderTable(out) {
+  const head = out.columns.map((c, i) => `<th class="${c.kind === "measure" ? "num" : ""}" data-col="${c.id}" title="Sort by ${esc(c.label)}">${esc(c.label)}${spec.sort?.field === c.id ? (spec.sort.dir === "desc" ? " ↓" : " ↑") : ""}</th>`).join("");
+  const body = out.rows.map(r => "<tr>" + r.map((v, i) => {
+    const c = out.columns[i];
+    return `<td class="${c.kind === "measure" ? "num" : ""} ${v == null ? "null" : ""}">${esc(fmt(c, v))}</td>`;
+  }).join("") + "</tr>").join("");
+  $("#table").innerHTML = `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function chartKind(out) {
+  const dims = out.columns.filter(c => c.kind === "dim").map(c => c.id);
+  const nm = out.columns.filter(c => c.kind === "measure").length;
+  if (!dims.length) return "kpi";
+  if (display === "line" && dims.includes("year")) return "line";
+  if (display === "scatter" && nm >= 2) return "scatter";
+  if (display === "bar") return "bar";
+  if (dims.includes("year")) return "line";
+  if (nm >= 2 && dims.length === 1 && out.rows.length > 4) return "scatter";
+  return "bar";
+}
+function renderChart(out) {
+  const el = $("#chart");
+  if (!out || !out.rows.length || tab !== "chart") return;
+  const cols = out.columns;
+  const dims = cols.filter(c => c.kind === "dim");
+  const meas = cols.filter(c => c.kind === "measure");
+  const kind = chartKind(out);
+
+  // which measure to chart when there are several (bar/line)
+  const wrap = $("#chartMeasureWrap");
+  if (meas.length > 1 && (kind === "bar" || kind === "line")) {
+    if (!meas.find(m => m.id === chartMeasure)) chartMeasure = meas[0].id;
+    $("#chartMeasure").innerHTML = meas.map(m => `<option value="${m.id}" ${m.id === chartMeasure ? "selected" : ""}>${esc(m.label)}</option>`).join("");
+    wrap.hidden = false;
+  } else { wrap.hidden = true; chartMeasure = meas[0]?.id; }
+
+  if (kind === "kpi") {
+    el.innerHTML = `<div class="kpis">${meas.map((m, i) => `<div class="kpi"><span>${esc(MS[m.id].label)}</span><b>${esc(fmt(m, out.rows[0][dims.length + i]))}</b><small>${esc(m.unit === "%" ? "%" : m.unit)}</small></div>`).join("")}</div>`;
+    return;
+  }
+  // rows -> objects with display labels for categories
+  const values = out.rows.map(r => {
+    const o = {};
+    cols.forEach((c, i) => { o[c.id] = c.kind === "dim" ? vlabel(c.id, r[i]) : r[i]; });
+    return o;
+  });
+  const series = [1, 2, 3, 4, 5, 6, 7, 8].map(i => css(`--series-${i}`));
+  const ink = css("--ink"), muted = css("--muted"), line = css("--line"), strong = css("--line-strong");
+  const domainFor = id => {
+    const order = D[id].order || VALUES[id].plfs || VALUES[id].udise || [];
+    const present = new Set(values.map(v => v[id]));
+    const full = order.map(v => vlabel(id, v));
+    return full.filter(v => present.has(v)).length === present.size ? full : [...present];
+  };
+  const fmtOf = m => (m.format === "count" ? "~s" : ",.1f");
+  const tooltip = cols.map(c => ({ field: c.id, title: c.label, type: c.kind === "dim" ? "nominal" : "quantitative", ...(c.kind === "measure" ? { format: c.format === "count" ? ",.0f" : ",.2f" } : {}) }));
+  const config = {
+    background: null, font: "IBM Plex Sans, system-ui, sans-serif",
+    view: { stroke: null },
+    axis: { labelColor: muted, titleColor: muted, gridColor: line, domainColor: strong, tickColor: strong, labelFontSize: 12, titleFontSize: 12, titleFontWeight: 500, labelLimit: 220 },
+    legend: { labelColor: ink, titleColor: muted, labelFontSize: 12, titleFontSize: 12, orient: "top", symbolType: "circle" },
+  };
+  let vl;
+  const m = meas.find(x => x.id === chartMeasure) || meas[0];
+
+  if (kind === "line") {
+    const other = dims.find(d => d.id !== "year");
+    const colorDomain = other ? domainFor(other.id) : null;
+    const useColor = other && colorDomain.length <= 8;
+    vl = {
+      width: "container", height: 320,
+      mark: { type: "line", strokeWidth: 2, point: { size: 64, filled: true } },
+      encoding: {
+        x: { field: "year", type: "ordinal", title: null, axis: { labelAngle: 0 } },
+        y: { field: m.id, type: "quantitative", title: m.label, axis: { format: fmtOf(m), tickCount: 6 } },
+        ...(useColor ? { color: { field: other.id, type: "nominal", title: null, scale: { domain: colorDomain, range: series } } } : { color: { value: series[0] } }),
+        ...(other && !useColor ? { detail: { field: other.id } } : {}),
+        tooltip,
+      },
+    };
+  } else if (kind === "scatter") {
+    const [mx, my] = meas;
+    const label = dims[0];
+    vl = {
+      width: "container", height: 360,
+      layer: [
+        { mark: { type: "point", filled: true, size: 90, opacity: 0.9 }, encoding: { x: { field: mx.id, type: "quantitative", title: mx.label, scale: { zero: false } }, y: { field: my.id, type: "quantitative", title: my.label, scale: { zero: false } }, color: { value: series[0] }, tooltip } },
+        ...(values.length <= 20 ? [{ mark: { type: "text", align: "left", dx: 7, fontSize: 11, color: muted }, encoding: { x: { field: mx.id, type: "quantitative" }, y: { field: my.id, type: "quantitative" }, text: { field: label.id } } }] : []),
+      ],
+    };
+  } else {
+    // bar: axis = dimension with more values, color = the other (if <= 8 values)
+    let axisDim = dims[0], colorDim = dims[1] || null;
+    if (colorDim) {
+      const a = new Set(values.map(v => v[axisDim.id])).size, b = new Set(values.map(v => v[colorDim.id])).size;
+      if (b > a) [axisDim, colorDim] = [colorDim, axisDim];
+      if (domainFor(colorDim.id).length > 8) colorDim = null;
+    }
+    const nAxis = new Set(values.map(v => v[axisDim.id])).size;
+    const nColor = colorDim ? new Set(values.map(v => v[colorDim.id])).size : 1;
+    const enc = {
+      y: { field: axisDim.id, type: "nominal", title: null, sort: null },
+      x: { field: m.id, type: "quantitative", title: m.label, axis: { format: fmtOf(m), tickCount: 6 } },
+      tooltip,
+    };
+    if (colorDim) {
+      const dom = domainFor(colorDim.id);
+      enc.color = { field: colorDim.id, type: "nominal", title: null, scale: { domain: dom, range: series } };
+      enc.yOffset = { field: colorDim.id, sort: dom };
+    } else enc.color = { value: series[0] };
+    const bars = { mark: { type: "bar", cornerRadiusEnd: 4, stroke: css("--surface"), strokeWidth: 2 }, encoding: enc };
+    const labels = !colorDim && nAxis <= 30 ? [{
+      mark: { type: "text", align: "left", dx: 4, fontSize: 11, color: muted },
+      encoding: { y: enc.y, x: enc.x, text: { field: m.id, type: "quantitative", format: m.format === "count" ? ",.0f" : ",.1f" } },
+    }] : [];
+    vl = { width: "container", height: { step: colorDim ? 10 * nColor + 6 : 24 }, layer: [bars, ...labels] };
+  }
+  vl.$schema = "https://vega.github.io/schema/vega-lite/v5.json";
+  vl.data = { values };
+  vl.config = config;
+  vl.padding = { left: 4, right: 40, top: 8, bottom: 4 };
+  vegaEmbed(el, vl, { actions: false, renderer: "svg" }).catch(err => { el.textContent = "Chart failed: " + err.message; });
+}
+
+/* ------------------------------------------------------------------ CSV */
+function downloadCsv() {
+  if (!last) return;
+  const q = v => (v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  const lines = [last.columns.map(c => q(c.label)).join(",")].concat(last.rows.map(r => r.map(q).join(",")));
+  const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = (titleFor(last).replace(/[^\w]+/g, "_").slice(0, 60) || "results") + ".csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 1800);
+}
+
+/* ------------------------------------------------------------------ events */
+function wire() {
+  $("#fieldSearch").addEventListener("input", renderLibrary);
+
+  // library: click + drag
+  $("#library").addEventListener("click", e => {
+    const f = e.target.closest(".field");
+    if (!f || f.classList.contains("off")) return;
+    clickField(f.dataset.kind, f.dataset.id);
+  });
+  document.addEventListener("dragstart", e => {
+    const f = e.target.closest?.(".field, .chip");
+    if (!f) return;
+    if (f.classList.contains("field")) {
+      if (f.classList.contains("off")) { e.preventDefault(); return; }
+      drag = { kind: f.dataset.kind, id: f.dataset.id, from: null };
+    } else {
+      if (f.dataset.kind === "cond") { e.preventDefault(); return; }
+      drag = { kind: f.dataset.kind, id: f.dataset.id, from: f.dataset.zone };
+    }
+    e.dataTransfer.setData("text/plain", drag.id);
+    e.dataTransfer.effectAllowed = "copyMove";
+    closePopover();
+    document.body.classList.add("dragging");
+    $$(".slot-body").forEach(z => { const zone = z.parentElement.dataset.zone; z.classList.toggle("can", canDrop(drag, zone)); z.classList.toggle("cannot", !canDrop(drag, zone)); });
+  });
+  document.addEventListener("dragend", () => {
+    drag = null;
+    document.body.classList.remove("dragging");
+    $$(".slot-body").forEach(z => z.classList.remove("can", "cannot", "over"));
+  });
+  $$(".slot-body").forEach(z => {
+    const zone = z.parentElement.dataset.zone;
+    z.addEventListener("dragover", e => { if (canDrop(drag, zone)) { e.preventDefault(); z.classList.add("over"); } });
+    z.addEventListener("dragleave", e => { if (!z.contains(e.relatedTarget)) z.classList.remove("over"); });
+    z.addEventListener("drop", e => {
+      e.preventDefault();
+      z.classList.remove("over");
+      if (canDrop(drag, zone)) { const d = drag; drag = null; addTo(zone, d.kind, d.id, d.from); }
+    });
+  });
+
+  // chips: remove, open pickers, add menus
+  $(".builder").addEventListener("click", e => {
+    const add = e.target.closest("[data-add]");
+    if (add) { openAddMenu(add.dataset.add, add); return; }
+    const chip = e.target.closest(".chip");
+    if (!chip) return;
+    const { zone, id, kind } = chip.dataset;
+    if (e.target.closest(".x")) { closePopover(); setSpec(removeFrom(spec, zone, id)); return; }
+    if (kind === "cond") openCondition(+chip.dataset.cond, chip);
+    else if (kind === "dim") openValues(id, chip);
+  });
+  $(".builder").addEventListener("keydown", e => {
+    if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("clabel")) { e.preventDefault(); e.target.click(); }
+  });
+  document.addEventListener("mousedown", e => {
+    const p = $("#popover");
+    if (!p.hidden && !p.contains(e.target) && !e.target.closest(".chip, [data-add]")) closePopover();
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") closePopover();
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key.toLowerCase() === "z" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
+      e.preventDefault(); e.shiftKey ? redo() : undo();
+    }
+  });
+
+  // controls
+  $("#sortField").addEventListener("change", e => {
+    const f = e.target.value;
+    setSpec({ ...clone(spec), sort: f ? { field: f, dir: MS[f] ? "desc" : "asc" } : null });
+  });
+  $("#sortDir").addEventListener("click", () => setSpec({ ...clone(spec), sort: { ...spec.sort, dir: spec.sort.dir === "desc" ? "asc" : "desc" } }));
+  $("#topN").addEventListener("change", e => setSpec({ ...clone(spec), top: e.target.value ? +e.target.value : null }));
+  $("#display").addEventListener("click", e => {
+    const b = e.target.closest("button[data-display]");
+    if (!b || b.disabled) return;
+    display = b.dataset.display; writeHash(); renderControls();
+    if (tab !== "chart") showTab("chart"); else if (last) renderChart(last);
+  });
+  $$(".tabs button").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
+  $("#chartMeasure").addEventListener("change", e => { chartMeasure = e.target.value; renderChart(last); });
+  $("#table").addEventListener("click", e => {
+    const th = e.target.closest("th[data-col]");
+    if (!th) return;
+    const f = th.dataset.col;
+    const dir = spec.sort?.field === f ? (spec.sort.dir === "desc" ? "asc" : "desc") : MS[f] ? "desc" : "asc";
+    setSpec({ ...clone(spec), sort: { field: f, dir } });
+  });
+
+  // app bar
+  $("#undoBtn").addEventListener("click", undo);
+  $("#redoBtn").addEventListener("click", redo);
+  $("#clearBtn").addEventListener("click", () => { display = "auto"; setSpec(clone(EMPTY)); });
+  $("#linkBtn").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(location.href); toast("Link copied"); }
+    catch { prompt("Copy this link", location.href); }
+  });
+  $("#copySql").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText($("#sql").textContent); toast("SQL copied"); }
+    catch { const r = document.createRange(); r.selectNodeContents($("#sql")); getSelection().removeAllRanges(); getSelection().addRange(r); }
+  });
+  $("#csvBtn").addEventListener("click", downloadCsv);
+  window.addEventListener("hashchange", () => { readHash(); render(); scheduleRun(); });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => last && renderChart(last));
+  window.addEventListener("resize", () => { clearTimeout(wire.r); wire.r = setTimeout(() => last && renderChart(last), 150); });
+}
+
+function renderExamples() {
+  $("#exampleGrid").innerHTML = MODEL.examples.map((ex, i) => {
+    const s = ex.spec;
+    const tags = [...s.show.map(m => MS[m].label), ...s.by.map(d => "by " + D[d].label)];
+    return `<button type="button" class="example" data-ex="${i}"><b>${esc(ex.title)}</b><span class="tags">${tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</span></button>`;
+  }).join("");
+  $("#exampleGrid").addEventListener("click", e => {
+    const b = e.target.closest("[data-ex]");
+    if (!b) return;
+    display = "auto";
+    setSpec({ ...clone(EMPTY), ...clone(MODEL.examples[+b.dataset.ex].spec) });
+  });
+}
+
+/* ------------------------------------------------------------------ boot */
+(async function init() {
+  try {
+    const r = await fetch("/api/model");
+    const p = await r.json();
+    MODEL = p.model; D = MODEL.dimensions; MS = MODEL.measures; VALUES = p.values; LATEST = p.latest_year;
+  } catch {
+    document.body.innerHTML = `<div class="empty error" style="min-height:100vh"><div><span class="etitle">Can't reach the local server</span>Start it with <code>.venv/bin/python query_builder/server.py</code> and reload this page.</div></div>`;
+    return;
+  }
+  readHash();
+  renderExamples();
+  wire();
+  render();
+  run();
+})();

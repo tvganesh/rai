@@ -1,0 +1,21 @@
+# Python environment and caches
+.venv/
+__pycache__/
+*.pyc
+
+# Data files are not committed: put the source CSVs in processed/ locally
+*.csv
+processed/
+
+# Generated from processed/ (rebuild with the commands in README.md)
+warehouse/rai.duckdb
+warehouse/rai.duckdb.wal
+query_builder/data/*.parquet
+
+# Duplicate archive of processed/
+processed.zip
+
+# OS / editor
+.DS_Store
+.vscode/
+Untitled-*

@@ -1,0 +1,533 @@
+{
+  "version": 1,
+  "sources": {
+    "plfs": {
+      "label": "Labour market",
+      "long_label": "Periodic Labour Force Survey (PLFS / EUS)",
+      "tables": [
+        {
+          "name": "plfs_india",
+          "dims": [
+            "year",
+            "sector",
+            "sex",
+            "social_group",
+            "age_group"
+          ]
+        },
+        {
+          "name": "plfs_india_education",
+          "dims": [
+            "year",
+            "sector",
+            "sex",
+            "social_group",
+            "age_group",
+            "education"
+          ]
+        },
+        {
+          "name": "plfs_state",
+          "dims": [
+            "state",
+            "year",
+            "sector",
+            "sex",
+            "social_group",
+            "age_group"
+          ]
+        },
+        {
+          "name": "plfs_state_education",
+          "dims": [
+            "state",
+            "year",
+            "sector",
+            "sex",
+            "social_group",
+            "age_group",
+            "education"
+          ]
+        }
+      ]
+    },
+    "udise": {
+      "label": "Schools",
+      "long_label": "UDISE+ school census",
+      "tables": [
+        {
+          "name": "udise_state",
+          "dims": [
+            "state",
+            "year",
+            "sector",
+            "management",
+            "school_type"
+          ]
+        }
+      ]
+    }
+  },
+  "dimensions": {
+    "state": {
+      "label": "State",
+      "column": "state_name",
+      "sources": [
+        "plfs",
+        "udise"
+      ],
+      "total": {
+        "sql": "state_code = 0",
+        "label": "India"
+      },
+      "leaf_sql": "state_code <> 0",
+      "description": "State or union territory. When State is not used, figures are for all of India.",
+      "by_phrase": "state"
+    },
+    "year": {
+      "label": "Year",
+      "column": "year",
+      "sources": [
+        "plfs",
+        "udise"
+      ],
+      "kind": "time",
+      "default": "latest",
+      "single_unless_by": true,
+      "description": "Survey round (PLFS: July–June) or school year (UDISE+). Pick one year, or add Year to 'by' to compare years.",
+      "by_phrase": "year"
+    },
+    "sector": {
+      "label": "Area",
+      "column": "sector",
+      "sources": [
+        "plfs",
+        "udise"
+      ],
+      "total": {
+        "value": "All",
+        "label": "Rural + Urban"
+      },
+      "order": [
+        "Rural",
+        "Urban"
+      ],
+      "description": "Rural or urban.",
+      "by_phrase": "area",
+      "phrases": {
+        "Rural": "in rural areas",
+        "Urban": "in urban areas"
+      }
+    },
+    "sex": {
+      "label": "Sex",
+      "column": "sex",
+      "sources": [
+        "plfs"
+      ],
+      "total": {
+        "value": "All",
+        "label": "All persons"
+      },
+      "order": [
+        "Female",
+        "Male"
+      ],
+      "value_labels": {
+        "Female": "Women",
+        "Male": "Men"
+      },
+      "description": "Women or men.",
+      "by_phrase": "sex",
+      "phrases": {
+        "Female": "women",
+        "Male": "men"
+      }
+    },
+    "social_group": {
+      "label": "Social group",
+      "column": "social_group",
+      "sources": [
+        "plfs"
+      ],
+      "total": {
+        "value": "All",
+        "label": "All social groups"
+      },
+      "order": [
+        "SC",
+        "ST",
+        "OBC",
+        "General"
+      ],
+      "description": "Scheduled Castes (SC), Scheduled Tribes (ST), Other Backward Classes (OBC), General.",
+      "by_phrase": "social group"
+    },
+    "age_group": {
+      "label": "Age group",
+      "column": "age_group",
+      "sources": [
+        "plfs"
+      ],
+      "default": "15+",
+      "single_unless_by": true,
+      "order": [
+        "15+",
+        "15-29",
+        "15-59",
+        "15-64",
+        "All"
+      ],
+      "value_labels": {
+        "15+": "15 and over",
+        "15-29": "15–29 (youth)",
+        "15-59": "15–59",
+        "15-64": "15–64",
+        "All": "All ages"
+      },
+      "description": "Age bands overlap (15+ includes 15–29), so only one band can be used unless Age group is in 'by'.",
+      "by_phrase": "age group",
+      "phrases": {
+        "15+": "aged 15 and over",
+        "15-29": "aged 15–29",
+        "15-59": "aged 15–59",
+        "15-64": "aged 15–64",
+        "All": "of all ages"
+      }
+    },
+    "education": {
+      "label": "Education",
+      "column": "education_level",
+      "sources": [
+        "plfs"
+      ],
+      "total": {
+        "value": "All",
+        "label": "All education levels"
+      },
+      "order": [
+        "Not Literate",
+        "Literate up to Primary",
+        "Middle",
+        "Secondary/Higher Secondary",
+        "Graduate and Above"
+      ],
+      "description": "Highest general education level completed.",
+      "by_phrase": "education level",
+      "phrases": {
+        "Not Literate": "who are not literate",
+        "Literate up to Primary": "educated up to primary level",
+        "Middle": "educated to middle school",
+        "Secondary/Higher Secondary": "with secondary or higher secondary education",
+        "Graduate and Above": "with a graduate degree or higher"
+      }
+    },
+    "management": {
+      "label": "School management",
+      "column": "management",
+      "sources": [
+        "udise"
+      ],
+      "total": {
+        "value": "All",
+        "label": "All managements"
+      },
+      "order": [
+        "State Government",
+        "Central Government",
+        "Government Aided",
+        "Private Unaided",
+        "Others"
+      ],
+      "description": "Who runs the school.",
+      "by_phrase": "school management",
+      "phrases": {
+        "State Government": "state government",
+        "Central Government": "central government",
+        "Government Aided": "government-aided",
+        "Private Unaided": "private unaided",
+        "Others": "other"
+      }
+    },
+    "school_type": {
+      "label": "School type",
+      "column": "school_type",
+      "sources": [
+        "udise"
+      ],
+      "total": {
+        "value": "All",
+        "label": "All school types"
+      },
+      "order": [
+        "Co-Ed",
+        "Girls",
+        "Boys"
+      ],
+      "description": "Co-educational, girls-only or boys-only school.",
+      "by_phrase": "school type",
+      "phrases": {
+        "Co-Ed": "co-educational",
+        "Girls": "girls'",
+        "Boys": "boys'"
+      }
+    }
+  },
+  "measures": {
+    "unemployment_rate": {
+      "label": "Unemployment rate",
+      "source": "plfs",
+      "unit": "%",
+      "format": "pct",
+      "sql": "100.0 * sum(unemployed) / nullif(sum(labour_force), 0)",
+      "description": "Share of the labour force that is unemployed (UR).",
+      "phrase": "the unemployment rate"
+    },
+    "lfpr": {
+      "label": "Labour force participation",
+      "source": "plfs",
+      "unit": "%",
+      "format": "pct",
+      "sql": "100.0 * sum(labour_force) / nullif(sum(total_population), 0)",
+      "description": "Share of the population working or looking for work (LFPR).",
+      "phrase": "labour force participation"
+    },
+    "wpr": {
+      "label": "Worker population ratio",
+      "source": "plfs",
+      "unit": "%",
+      "format": "pct",
+      "sql": "100.0 * sum(work_force) / nullif(sum(total_population), 0)",
+      "description": "Share of the population that is employed (WPR).",
+      "phrase": "the worker population ratio"
+    },
+    "self_employed_share": {
+      "label": "Self-employed share",
+      "source": "plfs",
+      "unit": "%",
+      "format": "pct",
+      "sql": "100.0 * sum(self_employed) / nullif(sum(work_force), 0)",
+      "description": "Share of workers who are self-employed.",
+      "phrase": "the self-employed share of workers"
+    },
+    "regular_share": {
+      "label": "Regular wage share",
+      "source": "plfs",
+      "unit": "%",
+      "format": "pct",
+      "sql": "100.0 * sum(regular_workers) / nullif(sum(work_force), 0)",
+      "description": "Share of workers in regular salaried jobs.",
+      "phrase": "the regular wage share of workers"
+    },
+    "casual_share": {
+      "label": "Casual labour share",
+      "source": "plfs",
+      "unit": "%",
+      "format": "pct",
+      "sql": "100.0 * sum(casual_workers) / nullif(sum(work_force), 0)",
+      "description": "Share of workers doing casual labour.",
+      "phrase": "the casual labour share of workers"
+    },
+    "population": {
+      "label": "Population",
+      "source": "plfs",
+      "unit": "persons",
+      "format": "count",
+      "sql": "sum(total_population)",
+      "description": "Estimated population in the group.",
+      "phrase": "the population"
+    },
+    "labour_force": {
+      "label": "Labour force",
+      "source": "plfs",
+      "unit": "persons",
+      "format": "count",
+      "sql": "sum(labour_force)",
+      "description": "People working or looking for work.",
+      "phrase": "the labour force"
+    },
+    "workers": {
+      "label": "Workers",
+      "source": "plfs",
+      "unit": "persons",
+      "format": "count",
+      "sql": "sum(work_force)",
+      "description": "People in work.",
+      "phrase": "the number of workers"
+    },
+    "unemployed": {
+      "label": "Unemployed people",
+      "source": "plfs",
+      "unit": "persons",
+      "format": "count",
+      "sql": "sum(unemployed)",
+      "description": "People looking for work but not working.",
+      "phrase": "the number of unemployed people"
+    },
+    "enrolment": {
+      "label": "Students enrolled",
+      "source": "udise",
+      "unit": "students",
+      "format": "count",
+      "sql": "sum(enrolment_total)",
+      "description": "Students enrolled in school, 2024-25.",
+      "phrase": "the number of students enrolled"
+    },
+    "teachers": {
+      "label": "Teachers",
+      "source": "udise",
+      "unit": "teachers",
+      "format": "count",
+      "sql": "sum(teachers_total)",
+      "description": "Teachers in school, 2024-25.",
+      "phrase": "the number of teachers"
+    },
+    "schools": {
+      "label": "Schools",
+      "source": "udise",
+      "unit": "schools",
+      "format": "count",
+      "sql": "sum(schools_total)",
+      "description": "Number of schools, 2024-25.",
+      "phrase": "the number of schools"
+    },
+    "pupil_teacher_ratio": {
+      "label": "Pupil–teacher ratio",
+      "source": "udise",
+      "unit": "students per teacher",
+      "format": "ratio",
+      "sql": "sum(enrolment_total) / nullif(sum(teachers_total), 0)",
+      "description": "Students per teacher. Lower means smaller classes.",
+      "phrase": "the pupil–teacher ratio"
+    },
+    "students_per_school": {
+      "label": "Students per school",
+      "source": "udise",
+      "unit": "students",
+      "format": "ratio",
+      "sql": "sum(enrolment_total) / nullif(sum(schools_total), 0)",
+      "description": "Average school size.",
+      "phrase": "the average number of students per school"
+    }
+  },
+  "examples": [
+    {
+      "title": "Unemployment over time, women vs men",
+      "spec": {
+        "show": [
+          "unemployment_rate"
+        ],
+        "by": [
+          "year",
+          "sex"
+        ],
+        "filters": {},
+        "conditions": []
+      }
+    },
+    {
+      "title": "Where do most women work?",
+      "spec": {
+        "show": [
+          "lfpr"
+        ],
+        "by": [
+          "state"
+        ],
+        "filters": {
+          "sex": [
+            "Female"
+          ]
+        },
+        "conditions": [],
+        "sort": {
+          "field": "lfpr",
+          "dir": "desc"
+        },
+        "top": 10
+      }
+    },
+    {
+      "title": "Youth unemployment by education",
+      "spec": {
+        "show": [
+          "unemployment_rate",
+          "labour_force"
+        ],
+        "by": [
+          "education"
+        ],
+        "filters": {
+          "age_group": [
+            "15-29"
+          ]
+        },
+        "conditions": []
+      }
+    },
+    {
+      "title": "Class sizes by school management",
+      "spec": {
+        "show": [
+          "pupil_teacher_ratio"
+        ],
+        "by": [
+          "management",
+          "sector"
+        ],
+        "filters": {},
+        "conditions": []
+      }
+    },
+    {
+      "title": "Youth unemployment vs school capacity",
+      "spec": {
+        "show": [
+          "unemployment_rate",
+          "pupil_teacher_ratio"
+        ],
+        "by": [
+          "state"
+        ],
+        "filters": {
+          "age_group": [
+            "15-29"
+          ]
+        },
+        "conditions": [],
+        "sort": {
+          "field": "unemployment_rate",
+          "dir": "desc"
+        },
+        "top": 15
+      }
+    },
+    {
+      "title": "States where over 10% of graduates are unemployed",
+      "spec": {
+        "show": [
+          "unemployment_rate"
+        ],
+        "by": [
+          "state"
+        ],
+        "filters": {
+          "education": [
+            "Graduate and Above"
+          ]
+        },
+        "conditions": [
+          {
+            "measure": "unemployment_rate",
+            "op": ">",
+            "value": 10
+          }
+        ],
+        "sort": {
+          "field": "unemployment_rate",
+          "dir": "desc"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAI Question Builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+<script src="vendor/vega.min.js"></script>
+<script src="vendor/vega-lite.min.js"></script>
+<script src="vendor/vega-embed.min.js"></script>
+</head>
+<body>
+<header class="appbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true"></span>
+    <div>
+      <h1>RAI Question Builder</h1>
+      <p>Drag fields into the question. Results update as you go.</p>
+    </div>
+  </div>
+  <div class="appbar-actions">
+    <button type="button" class="btn ghost" id="undoBtn" title="Undo (Ctrl+Z)">Undo</button>
+    <button type="button" class="btn ghost" id="redoBtn" title="Redo (Ctrl+Shift+Z)">Redo</button>
+    <button type="button" class="btn ghost" id="clearBtn">Start over</button>
+    <button type="button" class="btn" id="linkBtn">Copy link</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="library" aria-label="Fields">
+    <div class="lib-search">
+      <input type="search" id="fieldSearch" placeholder="Search fields" aria-label="Search fields">
+    </div>
+    <div id="library"></div>
+    <p class="lib-hint">Tip: click a field to add it, or drag it to a slot. Hover for a description.</p>
+  </aside>
+
+  <main class="workspace">
+    <section class="builder" aria-label="Question">
+      <div class="question" id="question">
+        <div class="q-label">Your question</div>
+        <p class="q-text" id="qText"></p>
+        <p class="q-more" id="qMore"></p>
+        <p class="q-key" id="qKey" hidden><span class="q q-m">number</span> <span class="q q-b">breakdown</span> <span class="q q-f">your filter or condition</span> <span class="q q-d">filled in for you (hover to see why)</span></p>
+      </div>
+      <div class="slot" data-zone="show">
+        <div class="slot-label"><b>Show</b><span>numbers</span></div>
+        <div class="slot-body" id="zone-show"></div>
+      </div>
+      <div class="slot" data-zone="by">
+        <div class="slot-label"><b>by</b><span>split into rows</span></div>
+        <div class="slot-body" id="zone-by"></div>
+      </div>
+      <div class="slot" data-zone="for">
+        <div class="slot-label"><b>for</b><span>filters</span></div>
+        <div class="slot-body" id="zone-for"></div>
+      </div>
+      <div class="controls">
+        <label class="ctl">Sort
+          <select id="sortField"></select>
+        </label>
+        <button type="button" class="btn ghost small" id="sortDir" aria-label="Sort direction"></button>
+        <label class="ctl">Show
+          <select id="topN">
+            <option value="">all rows</option><option value="5">top 5</option><option value="10">top 10</option>
+            <option value="15">top 15</option><option value="20">top 20</option><option value="50">top 50</option>
+          </select>
+        </label>
+        <div class="seg" id="display" role="group" aria-label="Display as"></div>
+      </div>
+    </section>
+
+    <section class="examples" id="examples" aria-label="Example questions">
+      <h2>Start from an example</h2>
+      <div class="example-grid" id="exampleGrid"></div>
+    </section>
+
+    <section class="results" id="results" aria-live="polite">
+      <div class="results-head">
+        <div>
+          <h2 id="resTitle"></h2>
+          <div class="notes" id="resNotes"></div>
+        </div>
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" data-tab="chart" aria-selected="true">Chart</button>
+          <button type="button" role="tab" data-tab="table" aria-selected="false">Table</button>
+          <button type="button" role="tab" data-tab="sql" aria-selected="false">SQL</button>
+        </div>
+      </div>
+      <div class="res-body">
+        <div class="pane" data-pane="chart"><div id="chartMeasureWrap" hidden><label class="ctl">Chart <select id="chartMeasure"></select></label></div><div id="chart"></div></div>
+        <div class="pane" data-pane="table" hidden><div class="table-wrap" id="table"></div></div>
+        <div class="pane" data-pane="sql" hidden>
+          <p class="sql-help">The SQL this question runs. You can copy it into DuckDB.</p>
+          <pre id="sql"></pre>
+          <button type="button" class="btn small" id="copySql">Copy SQL</button>
+        </div>
+        <div class="empty" id="empty" hidden></div>
+      </div>
+      <div class="results-foot">
+        <span id="resMeta"></span>
+        <button type="button" class="btn ghost small" id="csvBtn">Download CSV</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="popover" id="popover" hidden role="dialog" aria-modal="false"></div>
+<div class="toast" id="toast" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

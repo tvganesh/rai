@@ -1,0 +1,506 @@
+<title>RAI Data Catalog</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: one reading column (max 1180px); sticky section nav; wide tables and the ER diagram scroll inside their own frames. */
+:root {
+  --bg: #f4f6f8; --surface: #ffffff; --ink: #16202a; --muted: #5b6672; --line: #dce2e8; --line-strong: #c3ccd5;
+  --accent: #1d5c8a; --accent-soft: #e4eef6;
+  --plfs: #0d7566; --plfs-tint: #e2f1ee; --udise: #9a5d0b; --udise-tint: #f6ebdb;
+  --ok: #2c7a4b; --ok-tint: #e3f2e8; --warn: #a76a10; --warn-tint: #fbf0dc; --bad: #b0281b; --bad-tint: #fbe6e3;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1319; --surface: #151c25; --ink: #e5eaef; --muted: #98a4b0; --line: #26313d; --line-strong: #38444f;
+  --accent: #74b3e2; --accent-soft: #17293a;
+  --plfs: #4fc4b1; --plfs-tint: #11302b; --udise: #e2a957; --udise-tint: #33250f;
+  --ok: #6cc690; --ok-tint: #133022; --warn: #e3b456; --warn-tint: #33280f; --bad: #f07b6e; --bad-tint: #3a1814;
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0e1319; --surface: #151c25; --ink: #e5eaef; --muted: #98a4b0; --line: #26313d; --line-strong: #38444f;
+  --accent: #74b3e2; --accent-soft: #17293a;
+  --plfs: #4fc4b1; --plfs-tint: #11302b; --udise: #e2a957; --udise-tint: #33250f;
+  --ok: #6cc690; --ok-tint: #133022; --warn: #e3b456; --warn-tint: #33280f; --bad: #f07b6e; --bad-tint: #3a1814;
+  color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.55; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: clamp(28px, 4vw, 40px); font-weight: 700; }
+h2 { font-size: 22px; font-weight: 600; }
+h3 { font-size: 16px; font-weight: 600; }
+p { margin: 0; }
+.mono { font-family: var(--font-mono); }
+.muted { color: var(--muted); }
+.num { font-variant-numeric: tabular-nums; }
+.eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 500; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* header */
+.top { background: var(--surface); border-bottom: 1px solid var(--line); }
+.top .wrap { padding-block: 32px 24px; display: grid; gap: 12px; }
+.lede { max-width: 68ch; color: var(--muted); }
+.stats { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 6px; }
+.stat { display: flex; flex-direction: column; }
+.stat b { font-family: var(--font-display); font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.sources { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13.5px; color: var(--muted); }
+.sources div { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+
+/* nav */
+nav.sections { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+nav.sections .wrap { display: flex; gap: 4px; overflow-x: auto; padding-block: 6px; }
+nav.sections a { text-decoration: none; color: var(--muted); font-size: 14px; font-weight: 500; padding: 6px 12px; border-radius: 6px; white-space: nowrap; }
+nav.sections a:hover { color: var(--ink); background: var(--bg); }
+
+section { padding-block: 40px 8px; scroll-margin-top: 56px; }
+.sec-head { display: grid; gap: 6px; margin-bottom: 18px; }
+.sec-head p { max-width: 72ch; color: var(--muted); }
+
+/* chips & pills */
+.src { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; padding: 2px 8px; border-radius: 4px; white-space: nowrap; }
+.src.PLFS { color: var(--plfs); background: var(--plfs-tint); }
+.src.UDISE { color: var(--udise); background: var(--udise-tint); }
+.pill { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 999px; white-space: nowrap; letter-spacing: 0.02em; }
+.pill.ok { color: var(--ok); background: var(--ok-tint); }
+.pill.warn { color: var(--warn); background: var(--warn-tint); }
+.pill.bad { color: var(--bad); background: var(--bad-tint); }
+.pill.neutral { color: var(--muted); background: var(--bg); border: 1px solid var(--line); }
+.chip { display: inline-block; font-family: var(--font-mono); font-size: 12px; padding: 1px 7px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); white-space: nowrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* tables */
+.frame { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { text-align: left; font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 10px 12px; border-bottom: 1px solid var(--line-strong); white-space: nowrap; background: var(--surface); }
+td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
+.files tbody tr { cursor: pointer; }
+.files tbody tr:hover td { background: var(--bg); }
+.files tbody tr.sel td { background: var(--accent-soft); }
+.fname { font-family: var(--font-mono); font-size: 13px; word-break: break-all; }
+.fshort { font-weight: 600; }
+.rowbar { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.rowbar i { display: block; height: 6px; border-radius: 3px; background: var(--accent); opacity: 0.75; }
+.rowbar .track { width: 80px; height: 6px; border-radius: 3px; background: var(--line); display: flex; }
+
+/* file detail */
+.picker { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.picker button { font: inherit; font-size: 13.5px; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+.picker button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.picker button .dot { width: 8px; height: 8px; border-radius: 50%; }
+.dot.PLFS { background: var(--plfs); } .dot.UDISE { background: var(--udise); }
+.detail-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 32px; align-items: start; margin-bottom: 16px; }
+.detail-head .desc { max-width: 70ch; }
+.facts { display: grid; grid-template-columns: repeat(4, auto); gap: 4px 24px; }
+.facts div { display: flex; flex-direction: column; }
+.facts b { font-family: var(--font-display); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.facts span { font-size: 12px; color: var(--muted); }
+.grainline { margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13.5px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+.toolbar input { font: inherit; font-size: 14px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); color: var(--ink); width: min(280px, 100%); }
+.toolbar label { font-size: 13.5px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+.cols td.cname { font-family: var(--font-mono); font-size: 13px; white-space: nowrap; }
+.role { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+.role.dimension { color: var(--accent); } .role.measure { color: var(--muted); } .role.index { color: var(--warn); }
+.dtype { font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); }
+.nullcell { display: flex; align-items: center; gap: 8px; justify-content: flex-end; white-space: nowrap; }
+.nullcell .track { width: 44px; height: 5px; border-radius: 3px; background: var(--line); display: flex; }
+.nullcell i { display: block; height: 5px; border-radius: 3px; background: var(--warn); }
+.range { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* diagram */
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
+.diagram svg { display: block; min-width: 940px; width: 100%; height: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13px; color: var(--muted); padding: 12px 4px 0; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.legend svg { flex: none; }
+.rels { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; margin-top: 18px; }
+.rel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 4px; font-size: 13.5px; min-width: 0; }
+.rel .pair { font-weight: 600; }
+.matrix td.cell { text-align: center; font-variant-numeric: tabular-nums; font-size: 13px; }
+.matrix td.cell.has { color: var(--ink); }
+.matrix td.cell.no { color: var(--line-strong); }
+.matrix th.fh { text-align: center; white-space: normal; min-width: 84px; line-height: 1.3; }
+.matrix th.fh small { display: block; font-size: 11px; letter-spacing: 0.04em; }
+.matrix td.note { font-size: 13px; color: var(--muted); min-width: 240px; }
+
+/* issues */
+.issues { display: grid; gap: 10px; }
+.issue { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.issue h3 { font-size: 15px; margin-bottom: 2px; }
+.issue p { color: var(--muted); font-size: 14px; max-width: 80ch; }
+
+/* plan */
+.plan { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; counter-reset: step; }
+.step { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: grid; gap: 6px; align-content: start; }
+.step .n { font-family: var(--font-display); font-weight: 600; color: var(--accent); font-size: 13px; letter-spacing: 0.04em; }
+.step p { font-size: 14px; color: var(--muted); }
+.step code { font-family: var(--font-mono); font-size: 12.5px; background: var(--bg); padding: 1px 5px; border-radius: 4px; color: var(--ink); }
+.done { color: var(--ok); }
+footer { padding-block: 32px 48px; color: var(--muted); font-size: 13px; }
+
+@media (max-width: 720px) {
+  .detail-head { grid-template-columns: minmax(0, 1fr); }
+  .facts { grid-template-columns: repeat(2, auto); justify-content: start; }
+  .issue { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <div class="eyebrow" id="eyebrow"></div>
+    <h1>RAI Data Catalog</h1>
+    <p class="lede">A high-level view of every CSV in <span class="mono">processed/</span>: what each file holds, its columns and types, how big it is, and how the tables connect through shared keys.</p>
+    <div class="stats" id="stats"></div>
+    <div class="sources" id="sources"></div>
+  </div>
+</header>
+<nav class="sections" aria-label="Sections">
+  <div class="wrap">
+    <a href="#files">Files</a><a href="#columns">Columns</a><a href="#relationships">Relationships</a><a href="#keys">Shared keys</a><a href="#quality">Data quality</a><a href="#plan">Plan</a>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section id="files">
+    <div class="sec-head">
+      <h2>Files</h2>
+      <p>One row per CSV. Every file is a pre-aggregated table of counts, not individual records. Select a row to see its columns.</p>
+    </div>
+    <div class="frame">
+      <table class="files" id="filesTable">
+        <thead><tr><th>Table</th><th>Source</th><th>Grain (one row per…)</th><th class="r">Rows</th><th class="r">Cols</th><th class="r">Size</th><th>Years</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="muted" style="font-size:12.5px;margin-top:8px">Row bars use a log scale, so the 2,050-row and 460,724-row tables both stay readable.</p>
+  </section>
+
+  <section id="columns">
+    <div class="sec-head">
+      <h2>Columns</h2>
+      <p>Dimensions are the categories a row is broken down by. Measures are the numbers. Type is inferred from every value in the file.</p>
+    </div>
+    <div class="picker" id="picker" role="group" aria-label="Choose a file"></div>
+    <div class="detail-head">
+      <div style="display:grid;gap:6px;min-width:0">
+        <h3 id="dTitle"></h3>
+        <div class="fname muted" id="dFile"></div>
+        <p class="desc" id="dDesc"></p>
+      </div>
+      <div class="facts" id="dFacts"></div>
+    </div>
+    <div class="grainline" id="dGrain"></div>
+    <div class="toolbar">
+      <input id="colFilter" type="search" placeholder="Filter columns" aria-label="Filter columns">
+      <label><input type="checkbox" id="dimsOnly"> Dimensions only</label>
+    </div>
+    <div class="frame">
+      <table class="cols" id="colsTable">
+        <thead><tr><th class="r">#</th><th>Column</th><th>Type</th><th>Role</th><th class="r">Blank</th><th class="r">Distinct</th><th>Values / range</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="relationships">
+    <div class="sec-head">
+      <h2>Entity–relationship diagram</h2>
+      <p>No table has a single ID column. Each one is keyed by a combination of dimensions (marked <b>K</b>). The PLFS tables are slices of one another. The three UDISE tables share an identical key. The two sources meet only through <span class="mono">State_Code</span>, so the diagram proposes a small State table to bridge them.</p>
+    </div>
+    <div class="diagram"><svg id="er" viewBox="0 0 1160 700" role="img" aria-label="Entity-relationship diagram of the seven tables"></svg></div>
+    <div class="legend">
+      <span><svg width="40" height="10"><line x1="2" y1="5" x2="30" y2="5" stroke="var(--muted)" stroke-width="1.6"/><path d="M30 1 L38 5 L30 9 z" fill="var(--muted)"/></svg>Slice: child = parent filtered to a total</span>
+      <span><svg width="40" height="10"><line x1="2" y1="5" x2="38" y2="5" stroke="var(--accent)" stroke-width="1.6" stroke-dasharray="2 4"/></svg>Many-to-one on State_Code</span>
+      <span><svg width="40" height="10"><line x1="2" y1="5" x2="38" y2="5" stroke="var(--udise)" stroke-width="1.6"/></svg>One-to-one, identical key</span>
+      <span><span class="pill ok">exact</span><span class="pill warn">≈ close</span> how well the values agree</span>
+    </div>
+    <div class="rels" id="rels"></div>
+  </section>
+
+  <section id="keys">
+    <div class="sec-head">
+      <h2>Shared keys</h2>
+      <p>Each column that appears in more than one file, with its number of distinct values per file. <b>Match</b> means the same values everywhere. <b>Split</b> means the values agree within a source but not across PLFS and UDISE.</p>
+    </div>
+    <div class="frame"><table class="matrix" id="matrix"></table></div>
+  </section>
+
+  <section id="quality">
+    <div class="sec-head">
+      <h2>Data quality notes</h2>
+      <p>Things to know before joining or summing these files, ordered by how likely they are to give a wrong answer.</p>
+    </div>
+    <div class="issues" id="issues"></div>
+  </section>
+
+  <section id="plan">
+    <div class="sec-head">
+      <h2>Plan</h2>
+      <p>How this catalog was produced, and how the files were cleaned and loaded into one queryable DuckDB database.</p>
+    </div>
+    <div class="plan">
+      <div class="step"><div class="n">STEP 1 · <span class="done">DONE</span></div><h3>Profile every CSV</h3><p><code>profile_csvs.py</code> streams each file with the Python standard library: row count, inferred type, blanks, distinct values, min/max/mean, top values and a key-uniqueness check.</p></div>
+      <div class="step"><div class="n">STEP 2 · <span class="done">DONE</span></div><h3>Detect relationships</h3><p>Compares the value sets of every shared column across files, then checks row by row whether one table is a filtered slice of another.</p></div>
+      <div class="step"><div class="n">STEP 3 · <span class="done">DONE</span></div><h3>Render this viewer</h3><p><code>build_viewer.py</code> turns the profile into this single HTML page. Re-run both scripts whenever the CSVs change.</p></div>
+      <div class="step"><div class="n">STEP 4 · <span class="done">DONE</span></div><h3>Build the State bridge table</h3><p><code>dim_state</code> has one row per state_code (0 = India) with the canonical name and both source spellings. Code 25 stays split into Daman &amp; Diu and Dadra &amp; Nagar Haveli in PLFS. Ladakh (37) is UDISE only.</p></div>
+      <div class="step"><div class="n">STEP 5 · <span class="done">DONE</span></div><h3>Clean column names</h3><p>Every table and column name is lowercase snake_case, with one name per measure (<code>casual_workers</code>). The pandas index and constant country columns are gone, and every total is labelled <code>'All'</code>.</p></div>
+      <div class="step"><div class="n">STEP 6 · <span class="done">DONE</span></div><h3>Load into DuckDB</h3><p><code>warehouse/rai.duckdb</code> holds 9 tables and 7 views, including total-free <code>_leaf</code> views and a PLFS × UDISE state view. <code>build_duckdb.py</code> rebuilds it and runs 34 checks.</p></div>
+    </div>
+  </section>
+</main>
+<footer class="wrap" id="foot"></footer>
+
+<script>
+const DATA = {"generated":"2026-11-26","folder":"RAI/processed","sources":{"PLFS":"Periodic Labour Force Survey (MoSPI) \u2013 labour-market indicators, 1999-00 to 2023-24","UDISE":"UDISE+ school census (Ministry of Education) \u2013 schools, teachers and enrolment, 2024-25"},"files":[{"file":"PLFSData_State_Education.csv","bytes":89439165,"rows":460724,"n_cols":26,"grain":["State","State_Code","Age_Group","Year","sector","sex","social_group","general_education_level"],"grain_unique":true,"years":["1999-00","2004-05","2011-12","2017-18","2018-19","2019-20","2020-21","2021-22","2022-23","2023-24"],"columns":[{"name":"(unnamed index)","dtype":"integer","role":"index","nulls":0,"null_pct":0.0,"distinct":null,"distinct_capped":true,"min":0.0,"max":469970.0,"mean":235408.61098618695},{"name":"geo_id","dtype":"integer","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":356.0,"max":356.0,"mean":356.0,"top":[["356",460724]],"n_values":1},{"name":"ISO_Alpha3_code","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["IND",460724]],"n_values":1},{"name":"Country","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["India",460724]],"n_values":1},{"name":"State","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":37,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["All",13500],["Maharastra",13500],["Madhya Pradesh",13498],["Rajasthan",13498],["Odisha",13494],["Gujarat",13489],["Karnataka",13488],["West Bengal",13487],["Andhra Pradesh",13478],["Uttar Pradesh",13450]],"n_values":37},{"name":"State_Code","dtype":"integer","role":"dimension","nulls":13500,"null_pct":2.93,"distinct":35,"distinct_capped":false,"min":1.0,"max":36.0,"mean":18.093293293740945,"top":[["25",22991],["27",13500],["23",13498],["8",13498],["21",13494],["24",13489],["29",13488],["19",13487],["28",13478],["9",13450]],"n_values":35},{"name":"Age_Group","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":5,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["All Ages",93796],["15 Plus",93192],["15 to 64",92981],["15 to 59",92832],["15 to 29",87923]],"n_values":5},{"name":"Year","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":10,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["2019-20",47109],["2017-18",47008],["2020-21",46898],["2018-19",46684],["2022-23",46411],["2021-22",46350],["2023-24",46240],["2011-12",45949],["2004-05",45421],["1999-00",42654]],"n_values":10},{"name":"sector","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":3,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["Total",157398],["Urban",154521],["Rural",148805]],"n_values":3},{"name":"sex","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":3,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["Persons",155559],["Male",152802],["Female",152363]],"n_values":3},{"name":"social_group","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":5,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["All",97888],["General",92807],["OBC",91507],["ST",90740],["SC",87782]],"n_values":5},{"name":"general_education_level","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":6,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["All",79832],["Secondary/Higher Secondary",78367],["Middle",77772],["Literate up to Primary",76681],["Graduate and Above",74811],["Not Literate",73261]],"n_values":6},{"name":"Casual Worker","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":null,"distinct_capped":true,"min":0.0,"max":125794833.5,"mean":309414.5746723553},{"name":"Non Worker","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":null,"distinct_capped":true,"min":0.0,"max":679694086.6,"mean":1190830.7205404465},{"name":"Regular Worker","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":null,"distinct_capped":true,"min":0.0,"max":114331246.9,"mean":257390.5812258571},{"name":"Self Employed","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":null,"distinct_capped":true,"min":0.0,"max":307195943.4,"mean":660722.7738465411},{"name":"Unemployed","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":null,"distinct_capped":true,"min":0.0,"max":24092011.67,"mean":56355.739567689},{"name":"Total Population","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":null,"distinct_capped":true,"min":2.460000038,"max":1204324355.0,"mean":2474714.3898285064},{"name":"Labour Force","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":null,"distinct_capped":true,"min":0.0,"max":543041355.1,"mean":1283883.6692993357},{"name":"Work Force","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":null,"distinct_capped":true,"min":0.0,"max":525778332.9,"mean":1227527.929734115},{"name":"Labour Force Participation Rate (LFPR)","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":9999,"distinct_capped":false,"min":0.0,"max":100.0,"mean":53.90545567411322},{"name":"Workforce Particpation Rate (WPR)","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":9995,"distinct_capped":false,"min":0.0,"max":100.0,"mean":49.84241074916843},{"name":"Unemployment Rate (UR)","dtype":"float","role":"measure","nulls":14682,"null_pct":3.19,"distinct":7650,"distinct_capped":false,"min":0.0,"max":100.0,"mean":7.780688814057929},{"name":"Self Employed  (%)","dtype":"float","role":"measure","nulls":17052,"null_pct":3.7,"distinct":9985,"distinct_capped":false,"min":0.0,"max":100.0,"mean":46.04251359112178},{"name":"Regular Worker (%)","dtype":"float","role":"measure","nulls":17052,"null_pct":3.7,"distinct":9938,"distinct_capped":false,"min":0.0,"max":100.0,"mean":35.270129126922775},{"name":"Casual Workers  (%)","dtype":"float","role":"measure","nulls":17052,"null_pct":3.7,"distinct":9160,"distinct_capped":false,"min":0.0,"max":100.0,"mean":18.687354487098805}],"source":"PLFS","short":"State \u00d7 Education","scope":"State \u00b7 education level","desc":"The most detailed labour table: worker counts and LFPR / WPR / UR by state, survey round, age group, rural/urban, sex, social group and education level."},{"file":"PLFSData_State.csv","bytes":14887356,"rows":79832,"n_cols":25,"grain":["State","State_Code","Age_Group","Year","sector","sex","social_group"],"grain_unique":true,"years":["1999-00","2004-05","2011-12","2017-18","2018-19","2019-20","2020-21","2021-22","2022-23","2023-24"],"columns":[{"name":"(unnamed index)","dtype":"integer","role":"index","nulls":0,"null_pct":0.0,"distinct":null,"distinct_capped":true,"min":0.0,"max":83302.0,"mean":41792.95704729933},{"name":"geo_id","dtype":"integer","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":356.0,"max":356.0,"mean":356.0,"top":[["356",79832]],"n_values":1},{"name":"ISO_Alpha3_code","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["IND",79832]],"n_values":1},{"name":"Country","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["India",79832]],"n_values":1},{"name":"State","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":37,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["All",2250],["Andhra Pradesh",2250],["Assam",2250],["Bihar",2250],["Gujarat",2250],["Himachal Pradesh",2250],["Karnataka",2250],["Kerala",2250],["Madhya Pradesh",2250],["Maharahstra",2250]],"n_values":37},{"name":"State_Code","dtype":"integer","role":"dimension","nulls":2250,"null_pct":2.82,"distinct":35,"distinct_capped":false,"min":1.0,"max":36.0,"mean":18.208398855404603,"top":[["25",4292],["28",2250],["18",2250],["10",2250],["24",2250],["2",2250],["29",2250],["32",2250],["23",2250],["27",2250]],"n_values":35},{"name":"Age_Group","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":5,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["All Ages",16012],["15 Plus",16012],["15 to 64",16011],["15 to 59",16009],["15 to 29",15788]],"n_values":5},{"name":"Year","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":10,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["2019-20",8169],["2017-18",8115],["2020-21",8093],["2022-23",8085],["2023-24",8078],["2018-19",8068],["2021-22",8051],["2011-12",7934],["2004-05",7874],["1999-00",7365]],"n_values":10},{"name":"sector","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":3,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["Total",26976],["Urban",26881],["Rural",25975]],"n_values":3},{"name":"sex","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":3,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["Persons",26700],["Male",26648],["Female",26484]],"n_values":3},{"name":"social_group","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":5,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["All",16365],["ST",15981],["General",15978],["OBC",15909],["SC",15599]],"n_values":5},{"name":"Casual Worker","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":null,"distinct_capped":true,"min":0.0,"max":125801958.1,"mean":892870.985292857},{"name":"Non Worker","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":null,"distinct_capped":true,"min":0.0,"max":679694086.6,"mean":3436918.0684244675},{"name":"Regular Worker","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":null,"distinct_capped":true,"min":0.0,"max":114331246.9,"mean":742735.3200579413},{"name":"Self Employed","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":null,"distinct_capped":true,"min":0.0,"max":307195943.4,"mean":1906685.1314590776},{"name":"Unemployed","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":null,"distinct_capped":true,"min":0.0,"max":24094466.8,"mean":162619.97478938798},{"name":"Total Population","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":null,"distinct_capped":true,"min":2.5875,"max":1204324355.0,"mean":7141829.479960042},{"name":"Labour Force","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":null,"distinct_capped":true,"min":0.0,"max":543041355.1,"mean":3704911.4115526886},{"name":"Work Force","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":null,"distinct_capped":true,"min":0.0,"max":525778332.9,"mean":3542291.4367761984},{"name":"Labour Force Participation Rate (LFPR)","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":9211,"distinct_capped":false,"min":0.0,"max":100.0,"mean":52.372199744463025},{"name":"Workforce Particpation Rate (WPR)","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":9189,"distinct_capped":false,"min":0.0,"max":100.0,"mean":48.86176984166751},{"name":"Unemployment Rate (UR)","dtype":"float","role":"measure","nulls":903,"null_pct":1.13,"distinct":4617,"distinct_capped":false,"min":0.0,"max":100.0,"mean":7.837399941719818},{"name":"Self Employed  (%)","dtype":"float","role":"measure","nulls":1053,"null_pct":1.32,"distinct":9206,"distinct_capped":false,"min":0.0,"max":100.0,"mean":46.069395016438726},{"name":"Regular Worker (%)","dtype":"float","role":"measure","nulls":1053,"null_pct":1.32,"distinct":8792,"distinct_capped":false,"min":0.0,"max":100.0,"mean":34.44485865522512},{"name":"Casual Workers  (%)","dtype":"float","role":"measure","nulls":1053,"null_pct":1.32,"distinct":6910,"distinct_capped":false,"min":0.0,"max":100.0,"mean":19.485745820586686}],"source":"PLFS","short":"State","scope":"State","desc":"Same indicators by state, without the education split. Close to the 'All' education slice of the State \u00d7 Education table."},{"file":"PLFS_Education.csv","bytes":3443075,"rows":13500,"n_cols":23,"grain":["Age_Group","Year","sector","sex","social_group","general_education_level"],"grain_unique":true,"years":["1999-00","2004-05","2011-12","2017-18","2018-19","2019-20","2020-21","2021-22","2022-23","2023-24"],"columns":[{"name":"geo_id","dtype":"integer","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":356.0,"max":356.0,"mean":356.0,"top":[["356",13500]],"n_values":1},{"name":"ISO_Alpha3_code","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["IND",13500]],"n_values":1},{"name":"Country","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["India",13500]],"n_values":1},{"name":"Age_Group","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":5,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["All Ages",2700],["15 Plus",2700],["15 to 64",2700],["15 to 59",2700],["15 to 29",2700]],"n_values":5},{"name":"Year","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":10,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["1999-00",1350],["2004-05",1350],["2011-12",1350],["2017-18",1350],["2018-19",1350],["2019-20",1350],["2020-21",1350],["2021-22",1350],["2022-23",1350],["2023-24",1350]],"n_values":10},{"name":"sector","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":3,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["Total",4500],["Rural",4500],["Urban",4500]],"n_values":3},{"name":"sex","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":3,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["Persons",4500],["Male",4500],["Female",4500]],"n_values":3},{"name":"social_group","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":5,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["All",2700],["General",2700],["OBC",2700],["SC",2700],["ST",2700]],"n_values":5},{"name":"general_education_level","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":6,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["All",2250],["Graduate and Above",2250],["Literate up to Primary",2250],["Middle",2250],["Not Literate",2250],["Secondary/Higher Secondary",2250]],"n_values":6},{"name":"Casual Workers","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":11113,"distinct_capped":false,"min":0.0,"max":125794833.4973121,"mean":5279804.462926589},{"name":"Non Worker","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":13060,"distinct_capped":false,"min":487.93875,"max":679694086.6,"mean":20320158.995670993},{"name":"Regular Worker","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":11594,"distinct_capped":false,"min":0.0,"max":114331246.9433333,"mean":4392074.746029561},{"name":"Self Employed","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":12443,"distinct_capped":false,"min":37.57,"max":307195943.4341667,"mean":11274475.527913034},{"name":"Unemployed","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":8312,"distinct_capped":false,"min":0.0,"max":24092011.66666667,"mean":961645.9909697353},{"name":"Total Population","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":13065,"distinct_capped":false,"min":38562.67625,"max":1204324355.0,"mean":42228159.72323848},{"name":"Labour Force","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":12641,"distinct_capped":false,"min":12162.37375,"max":543041355.1,"mean":21908000.727682777},{"name":"Work Force","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":12599,"distinct_capped":false,"min":12162.37375,"max":525778332.9,"mean":20946354.73679105},{"name":"Labour Force Participation Rate (LFPR)","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":6625,"distinct_capped":false,"min":5.59,"max":99.44,"mean":53.940507407407424},{"name":"Workforce Particpation Rate (WPR)","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":6558,"distinct_capped":false,"min":5.3,"max":98.28,"mean":50.37889851851857},{"name":"Unemployment Rate (UR)","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":2440,"distinct_capped":false,"min":0.0,"max":59.61,"mean":6.830359259259214},{"name":"Self Employed  (%)","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":12599,"distinct_capped":false,"min":0.3089035148257962,"max":97.18104044376027,"mean":48.040606687424514},{"name":"Regular Worker (%)","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":12599,"distinct_capped":false,"min":0.0,"max":98.87352000605917,"mean":29.305928618121882},{"name":"Casual Workers  (%)","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":12580,"distinct_capped":false,"min":0.0,"max":76.57307320488927,"mean":22.65346469445692}],"source":"PLFS","short":"India \u00d7 Education","scope":"National \u00b7 education level","desc":"National (all-India) indicators by education level. Exactly the State = 'All' rows of the State \u00d7 Education table."},{"file":"EUS_PLFS_Labour_Market_Indicators.csv","bytes":342850,"rows":2250,"n_cols":22,"grain":["Age_Group","Year","sector","sex","social_group"],"grain_unique":true,"years":["1999-00","2004-05","2011-12","2017-18","2018-19","2019-20","2020-21","2021-22","2022-23","2023-24"],"columns":[{"name":"geo_id","dtype":"integer","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":356.0,"max":356.0,"mean":356.0,"top":[["356",2250]],"n_values":1},{"name":"ISO_Alpha3_code","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["IND",2250]],"n_values":1},{"name":"Country","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["India",2250]],"n_values":1},{"name":"Age_Group","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":5,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["All Ages",450],["15 Plus",450],["15 to 64",450],["15 to 59",450],["15 to 29",450]],"n_values":5},{"name":"Year","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":10,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["1999-00",225],["2004-05",225],["2011-12",225],["2017-18",225],["2018-19",225],["2019-20",225],["2020-21",225],["2021-22",225],["2022-23",225],["2023-24",225]],"n_values":10},{"name":"sector","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":3,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["Total",750],["Rural",750],["Urban",750]],"n_values":3},{"name":"sex","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":3,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["Persons",750],["Male",750],["Female",750]],"n_values":3},{"name":"social_group","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":5,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["All",450],["General",450],["OBC",450],["SC",450],["ST",450]],"n_values":5},{"name":"Casual Worers","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":2202,"distinct_capped":false,"min":24109.0,"max":125801958.0,"mean":15839928.119111111},{"name":"Non Worker","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":2250,"distinct_capped":false,"min":438781.0,"max":679694087.0,"mean":60972454.05288889},{"name":"Regular Worker","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":2175,"distinct_capped":false,"min":68016.0,"max":114331247.0,"mean":13176454.684444444},{"name":"Self Employed","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":2242,"distinct_capped":false,"min":35656.0,"max":307195943.0,"mean":33825441.63955556},{"name":"Unemployed","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":1830,"distinct_capped":false,"min":25417.0,"max":24094467.0,"mean":2884950.626222222},{"name":"Total Population","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":2250,"distinct_capped":false,"min":1126283.0,"max":1204324355.0,"mean":126699229.11288889},{"name":"Labour Force","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":2249,"distinct_capped":false,"min":269810.0,"max":543041355.0,"mean":65726775.06977778},{"name":"Work Force","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":2248,"distinct_capped":false,"min":185851.0,"max":525778333.0,"mean":62841824.44},{"name":"Labour Force Participation Rate (LFPR)","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":1900,"distinct_capped":false,"min":11.71,"max":91.34,"mean":52.25944000000005},{"name":"Workforce Particpation Rate (WPR)","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":1917,"distinct_capped":false,"min":9.52,"max":90.38,"mean":49.457231111111135},{"name":"Unemployment Rate (UR)","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":1018,"distinct_capped":false,"min":0.34,"max":37.43,"mean":5.977062222222228},{"name":"Self Employed  (%)","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":1768,"distinct_capped":false,"min":17.35,"max":82.85,"mean":48.83751111111118},{"name":"Regular Worker (%)","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":1762,"distinct_capped":false,"min":1.69,"max":71.79,"mean":26.26003555555553},{"name":"Casual Workers  (%)","dtype":"float","role":"measure","nulls":0,"null_pct":0.0,"distinct":1710,"distinct_capped":false,"min":1.14,"max":61.51,"mean":24.90249333333336}],"source":"PLFS","short":"India","scope":"National","desc":"National indicators only (EUS + PLFS rounds), counts rounded to whole persons. Exactly the State = 'All' rows of the State table."},{"file":"Enrollmentstatemanagfementtype.csv","bytes":185315,"rows":2050,"n_cols":14,"grain":["State","State_Code","Year","sector","management_label","school_type_label"],"grain_unique":true,"years":["2024-25"],"columns":[{"name":"geo_id","dtype":"integer","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":356.0,"max":356.0,"mean":356.0,"top":[["356",2050]],"n_values":1},{"name":"ISO_Alpha3_code","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["IND",2050]],"n_values":1},{"name":"Country","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["India",2050]],"n_values":1},{"name":"State","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":37,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["All India",72],["UTTAR PRADESH",70],["WEST BENGAL",70],["JHARKHAND",68],["ANDHRA PRADESH",66],["BIHAR",66],["MADHYA PRADESH",66],["MAHARASHTRA",66],["UTTARAKHAND",66],["CHHATTISGARH",65]],"n_values":37},{"name":"State_Code","dtype":"integer","role":"dimension","nulls":72,"null_pct":3.51,"distinct":36,"distinct_capped":false,"min":1.0,"max":37.0,"mean":18.716885743174924,"top":[["9",70],["19",70],["20",68],["28",66],["10",66],["23",66],["27",66],["5",66],["22",65],["29",65]],"n_values":36},{"name":"Year","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["2024-25",2050]],"n_values":1},{"name":"sector","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":3,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["Total",719],["Urban",674],["Rural",657]],"n_values":3},{"name":"management_label","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":6,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["All Management",416],["State Government",399],["Private Unaided",389],["Govt. Aided",335],["Others",275],["Central Government",236]],"n_values":6},{"name":"school_type_label","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":4,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["All Types",604],["Co-Ed",602],["Girls",429],["Boys",415]],"n_values":4},{"name":"Higher Secondary School","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":1481,"distinct_capped":false,"min":0.0,"max":92562974.0,"mean":722442.723902439},{"name":"Primary School","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":1237,"distinct_capped":false,"min":0.0,"max":47951144.0,"mean":374252.8312195122},{"name":"Secondary School","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":1384,"distinct_capped":false,"min":0.0,"max":38213091.0,"mean":298248.51512195123},{"name":"Upper primary School","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":1305,"distinct_capped":false,"min":0.0,"max":68205471.0,"mean":532335.3834146342},{"name":"Total_Enrollment","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":1751,"distinct_capped":false,"min":6.0,"max":246932680.0,"mean":1927279.4536585365}],"source":"UDISE","short":"Enrolment","scope":"State \u00b7 management \u00b7 school type","desc":"Students enrolled by state, rural/urban, school management and school type (boys/girls/co-ed), split by school level."},{"file":"Teachersstatemanagfementtype.csv","bytes":174036,"rows":2050,"n_cols":14,"grain":["State","State_Code","Year","sector","management_label","school_type_label"],"grain_unique":true,"years":["2024-25"],"columns":[{"name":"geo_id","dtype":"integer","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":356.0,"max":356.0,"mean":356.0,"top":[["356",2050]],"n_values":1},{"name":"ISO_Alpha3_code","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["IND",2050]],"n_values":1},{"name":"Country","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["India",2050]],"n_values":1},{"name":"State","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":37,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["All India",72],["UTTAR PRADESH",70],["WEST BENGAL",70],["JHARKHAND",68],["ANDHRA PRADESH",66],["BIHAR",66],["MADHYA PRADESH",66],["MAHARASHTRA",66],["UTTARAKHAND",66],["CHHATTISGARH",65]],"n_values":37},{"name":"State_Code","dtype":"integer","role":"dimension","nulls":72,"null_pct":3.51,"distinct":36,"distinct_capped":false,"min":1.0,"max":37.0,"mean":18.716885743174924,"top":[["9",70],["19",70],["20",68],["28",66],["10",66],["23",66],["27",66],["5",66],["22",65],["29",65]],"n_values":36},{"name":"Year","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["2024-25",2050]],"n_values":1},{"name":"sector","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":3,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["Total",719],["Urban",674],["Rural",657]],"n_values":3},{"name":"management_label","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":6,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["All Management",416],["State Government",399],["Private Unaided",389],["Govt. Aided",335],["Others",275],["Central Government",236]],"n_values":6},{"name":"school_type_label","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":4,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["All Types",604],["Co-Ed",602],["Girls",429],["Boys",415]],"n_values":4},{"name":"Higher Secondary School","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":1263,"distinct_capped":false,"min":0.0,"max":3257185.0,"mean":25421.93170731707},{"name":"Primary School","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":918,"distinct_capped":false,"min":0.0,"max":2368195.0,"mean":18483.473170731708},{"name":"Secondary School","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":1058,"distinct_capped":false,"min":0.0,"max":1604358.0,"mean":12521.818536585366},{"name":"Upper primary School","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":1015,"distinct_capped":false,"min":0.0,"max":2892682.0,"mean":22577.030243902438},{"name":"Total_Teachers","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":1518,"distinct_capped":false,"min":0.0,"max":10122420.0,"mean":79004.25365853659}],"source":"UDISE","short":"Teachers","scope":"State \u00b7 management \u00b7 school type","desc":"Teacher counts at the same grain as Enrolment, split by school level."},{"file":"schoolstatemanagfementtype.csv","bytes":165490,"rows":2050,"n_cols":14,"grain":["State","State_Code","Year","sector","management_label","school_type_label"],"grain_unique":true,"years":["2024-25"],"columns":[{"name":"geo_id","dtype":"integer","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":356.0,"max":356.0,"mean":356.0,"top":[["356",2050]],"n_values":1},{"name":"ISO_Alpha3_code","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["IND",2050]],"n_values":1},{"name":"Country","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["India",2050]],"n_values":1},{"name":"State","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":37,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["All India",72],["UTTAR PRADESH",70],["WEST BENGAL",70],["JHARKHAND",68],["ANDHRA PRADESH",66],["BIHAR",66],["MADHYA PRADESH",66],["MAHARASHTRA",66],["UTTARAKHAND",66],["CHHATTISGARH",65]],"n_values":37},{"name":"State_Code","dtype":"integer","role":"dimension","nulls":72,"null_pct":3.51,"distinct":36,"distinct_capped":false,"min":1.0,"max":37.0,"mean":18.716885743174924,"top":[["9",70],["19",70],["20",68],["28",66],["10",66],["23",66],["27",66],["5",66],["22",65],["29",65]],"n_values":36},{"name":"Year","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":1,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["2024-25",2050]],"n_values":1},{"name":"sector","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":3,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["Total",719],["Urban",674],["Rural",657]],"n_values":3},{"name":"management_label","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":6,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["All Management",416],["State Government",399],["Private Unaided",389],["Govt. Aided",335],["Others",275],["Central Government",236]],"n_values":6},{"name":"school_type_label","dtype":"string","role":"dimension","nulls":0,"null_pct":0.0,"distinct":4,"distinct_capped":false,"min":null,"max":null,"mean":null,"top":[["All Types",604],["Co-Ed",602],["Girls",429],["Boys",415]],"n_values":4},{"name":"Higher Secondary School","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":695,"distinct_capped":false,"min":0.0,"max":164193.0,"mean":1281.5063414634146},{"name":"Primary School","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":722,"distinct_capped":false,"min":0.0,"max":730518.0,"mean":5701.603902439025},{"name":"Secondary School","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":663,"distinct_capped":false,"min":0.0,"max":142749.0,"mean":1114.138536585366},{"name":"Upper primary School","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":750,"distinct_capped":false,"min":0.0,"max":434013.0,"mean":3387.418536585366},{"name":"Total_Schools","dtype":"integer","role":"measure","nulls":0,"null_pct":0.0,"distinct":1031,"distinct_capped":false,"min":1.0,"max":1471473.0,"mean":11484.66731707317}],"source":"UDISE","short":"Schools","scope":"State \u00b7 management \u00b7 school type","desc":"School counts at the same grain as Enrolment, split by school level."}],"relations":[{"a":"PLFSData_State_Education.csv","b":"PLFS_Education.csv","kind":"slice","exact":true,"label":"State = 'All'","note":"13,500 of 13,500 rows identical"},{"a":"PLFSData_State.csv","b":"EUS_PLFS_Labour_Market_Indicators.csv","kind":"slice","exact":true,"label":"State = 'All'","note":"2,250 of 2,250 rows identical (EUS rounded)"},{"a":"PLFSData_State_Education.csv","b":"PLFSData_State.csv","kind":"slice","exact":false,"label":"education = 'All'","note":"Same 79,832 keys; 3,513 rows differ slightly (median 0.08%, max 8.8%) in 2011-12, 2017-18, 2018-19, 2019-20"},{"a":"PLFS_Education.csv","b":"EUS_PLFS_Labour_Market_Indicators.csv","kind":"slice","exact":false,"label":"education = 'All'","note":"Same 2,250 keys; 553 rows differ slightly in the same four rounds"},{"a":"Enrollmentstatemanagfementtype.csv","b":"Teachersstatemanagfementtype.csv","kind":"one2one","exact":true,"label":"1 : 1","note":"Identical 2,050 keys (State_Code, sector, management, school type)"},{"a":"Teachersstatemanagfementtype.csv","b":"schoolstatemanagfementtype.csv","kind":"one2one","exact":true,"label":"1 : 1","note":"Identical 2,050 keys"}],"issues":[{"sev":"high","title":"State names never match across sources","body":"PLFS writes 'Tamilnadu', 'Pondicherry', 'Andaman & N. Island'; UDISE writes 'TAMIL NADU', 'PUDUCHERRY', 'ANDAMAN & NICOBAR ISLANDS'. 0 of 37 names are shared. Join on State_Code instead; it lines up for 35 codes."},{"sev":"high","title":"Rows are pre-aggregated: 'All' totals sit beside their parts","body":"Every dimension has a total value (State 'All' / 'All India', sex 'Persons', sector 'Total', social_group 'All', management 'All Management', school type 'All Types'). Summing a column without filtering these out double-counts."},{"sev":"high","title":"Years do not overlap between PLFS and UDISE","body":"PLFS covers 10 rounds from 1999-00 to 2023-24; UDISE has only 2024-25. A PLFS\u2013UDISE join on Year returns nothing, so cross-source analysis has to pair different years on purpose."},{"sev":"med","title":"State_Code edge cases","body":"Code 25 maps to two PLFS states (D&D and D&N) but one merged UDISE UT. Code 37 (Ladakh) exists only in UDISE. Code 26 is absent everywhere. National rows have a blank State_Code (2,250 / 13,500 / 72 rows per file)."},{"sev":"med","title":"The two PLFS lineages disagree slightly","body":"State and State \u00d7 Education tables (and their national slices) differ in 4 rounds by a median of 0.08%. Pick one lineage per analysis and say which."},{"sev":"med","title":"Same measure, three different column names","body":"'Casual Worers' (typo, India file), 'Casual Worker' (state files), 'Casual Workers' (India \u00d7 Education). The % columns contain double spaces, e.g. 'Self Employed  (%)'."},{"sev":"low","title":"Spelling drift inside PLFS","body":"Maharashtra appears as 'Maharahstra' in the State table and 'Maharastra' in State \u00d7 Education. Filenames spell 'managfement'."},{"sev":"low","title":"Leftover pandas index and constant columns","body":"The two state-level PLFS files start with an unnamed 0..n index column. geo_id (356), ISO_Alpha3_code (IND) and Country (India) are constant in every file."},{"sev":"low","title":"Blank percentage cells","body":"Unemployment Rate and the worker-share % columns are empty in 903\u201317,052 rows of the state files, mostly small cells where the labour force is zero."}],"shared":[{"column":"geo_id","files":["EUS_PLFS_Labour_Market_Indicators.csv","Enrollmentstatemanagfementtype.csv","PLFSData_State.csv","PLFSData_State_Education.csv","PLFS_Education.csv","Teachersstatemanagfementtype.csv","schoolstatemanagfementtype.csv"],"status":"match","note":"Constant 356 everywhere; no information"},{"column":"ISO_Alpha3_code","files":["EUS_PLFS_Labour_Market_Indicators.csv","Enrollmentstatemanagfementtype.csv","PLFSData_State.csv","PLFSData_State_Education.csv","PLFS_Education.csv","Teachersstatemanagfementtype.csv","schoolstatemanagfementtype.csv"],"status":"match","note":"Constant 'IND' everywhere"},{"column":"Country","files":["EUS_PLFS_Labour_Market_Indicators.csv","Enrollmentstatemanagfementtype.csv","PLFSData_State.csv","PLFSData_State_Education.csv","PLFS_Education.csv","Teachersstatemanagfementtype.csv","schoolstatemanagfementtype.csv"],"status":"match","note":"Constant 'India' everywhere"},{"column":"Age_Group","files":["EUS_PLFS_Labour_Market_Indicators.csv","PLFSData_State.csv","PLFSData_State_Education.csv","PLFS_Education.csv"],"status":"match","note":"Same 5 groups in every PLFS file"},{"column":"Year","files":["EUS_PLFS_Labour_Market_Indicators.csv","Enrollmentstatemanagfementtype.csv","PLFSData_State.csv","PLFSData_State_Education.csv","PLFS_Education.csv","Teachersstatemanagfementtype.csv","schoolstatemanagfementtype.csv"],"status":"split","note":"PLFS 1999-00 \u2192 2023-24; UDISE 2024-25 only. No overlap across sources"},{"column":"sector","files":["EUS_PLFS_Labour_Market_Indicators.csv","Enrollmentstatemanagfementtype.csv","PLFSData_State.csv","PLFSData_State_Education.csv","PLFS_Education.csv","Teachersstatemanagfementtype.csv","schoolstatemanagfementtype.csv"],"status":"match","note":"Rural / Urban / Total in all 7 files; safe to join"},{"column":"sex","files":["EUS_PLFS_Labour_Market_Indicators.csv","PLFSData_State.csv","PLFSData_State_Education.csv","PLFS_Education.csv"],"status":"match","note":"Female / Male / Persons in every PLFS file"},{"column":"social_group","files":["EUS_PLFS_Labour_Market_Indicators.csv","PLFSData_State.csv","PLFSData_State_Education.csv","PLFS_Education.csv"],"status":"match","note":"All / General / OBC / SC / ST in every PLFS file"},{"column":"State","files":["Enrollmentstatemanagfementtype.csv","PLFSData_State.csv","PLFSData_State_Education.csv","Teachersstatemanagfementtype.csv","schoolstatemanagfementtype.csv"],"status":"split","note":"Names differ between PLFS and UDISE (0 of 37 shared); 'Maharashtra' spelt two ways inside PLFS"},{"column":"State_Code","files":["Enrollmentstatemanagfementtype.csv","PLFSData_State.csv","PLFSData_State_Education.csv","Teachersstatemanagfementtype.csv","schoolstatemanagfementtype.csv"],"status":"partial","note":"Best cross-source key: 35 codes shared; Ladakh (37) only in UDISE"},{"column":"management_label","files":["Enrollmentstatemanagfementtype.csv","Teachersstatemanagfementtype.csv","schoolstatemanagfementtype.csv"],"status":"match","note":"Same 6 management types in all UDISE files"},{"column":"school_type_label","files":["Enrollmentstatemanagfementtype.csv","Teachersstatemanagfementtype.csv","schoolstatemanagfementtype.csv"],"status":"match","note":"All Types / Boys / Girls / Co-Ed in all UDISE files"},{"column":"general_education_level","files":["PLFSData_State_Education.csv","PLFS_Education.csv"],"status":"match","note":"Same 6 levels in both education files"}]};
+
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmtInt = n => n == null ? "–" : Math.round(n).toLocaleString("en-US");
+const compact = n => {
+  if (n == null) return "–";
+  const a = Math.abs(n);
+  if (a >= 1e9) return (n / 1e9).toFixed(2).replace(/\.?0+$/, "") + "B";
+  if (a >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+  if (a >= 1e4) return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
+  if (Number.isInteger(n)) return n.toLocaleString("en-US");
+  return (+n.toFixed(2)).toString();
+};
+const bytes = b => b >= 1e6 ? (b / 1048576).toFixed(1) + " MB" : (b / 1024).toFixed(0) + " KB";
+const byFile = Object.fromEntries(DATA.files.map(f => [f.file, f]));
+const yearSpan = f => !f.years.length ? "–" : f.years.length === 1 ? f.years[0] : `${f.years[0]} → ${f.years[f.years.length - 1]} (${f.years.length})`;
+
+/* ---------- header ---------- */
+const totalRows = DATA.files.reduce((s, f) => s + f.rows, 0);
+const totalBytes = DATA.files.reduce((s, f) => s + f.bytes, 0);
+const totalCols = DATA.files.reduce((s, f) => s + f.n_cols, 0);
+$("#eyebrow").textContent = `${DATA.folder} · profiled ${DATA.generated}`;
+$("#stats").innerHTML = [
+  [DATA.files.length, "CSV files"], [fmtInt(totalRows), "rows in total"], [bytes(totalBytes), "on disk"],
+  [totalCols, "columns in total"], [Object.keys(DATA.sources).length, "sources"]
+].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
+$("#sources").innerHTML = Object.entries(DATA.sources).map(([k, v]) => `<div><span class="src ${k}">${k}</span><span>${esc(v)}</span></div>`).join("");
+
+/* ---------- files table ---------- */
+const maxLog = Math.log10(Math.max(...DATA.files.map(f => f.rows)));
+$("#filesTable tbody").innerHTML = DATA.files.map(f => `
+  <tr data-file="${esc(f.file)}" tabindex="0">
+    <td><div class="fshort">${esc(f.short)}</div><div class="fname muted">${esc(f.file)}</div></td>
+    <td><span class="src ${f.source}">${f.source}</span></td>
+    <td>${esc(f.scope)}</td>
+    <td class="r"><div class="rowbar"><span class="num">${fmtInt(f.rows)}</span><span class="track"><i style="width:${(Math.log10(f.rows) / maxLog * 100).toFixed(1)}%"></i></span></div></td>
+    <td class="r">${f.n_cols}</td>
+    <td class="r">${bytes(f.bytes)}</td>
+    <td class="num" style="white-space:nowrap">${esc(yearSpan(f))}</td>
+  </tr>`).join("");
+$("#filesTable tbody").addEventListener("click", e => { const tr = e.target.closest("tr"); if (tr) { select(tr.dataset.file); $("#columns").scrollIntoView(); } });
+$("#filesTable tbody").addEventListener("keydown", e => { if (e.key === "Enter") { const tr = e.target.closest("tr"); if (tr) { select(tr.dataset.file); $("#columns").scrollIntoView(); } } });
+
+/* ---------- picker + column detail ---------- */
+$("#picker").innerHTML = DATA.files.map(f => `<button type="button" id="pick-${f.file.replace(/\W/g, "")}" data-file="${esc(f.file)}" aria-pressed="false"><span class="dot ${f.source}"></span>${esc(f.short)}</button>`).join("");
+$("#picker").addEventListener("click", e => { const b = e.target.closest("button"); if (b) select(b.dataset.file); });
+let current = null;
+
+function valuesCell(c) {
+  if (c.role === "dimension" && c.top) {
+    const n = c.n_values ?? c.distinct;
+    const shown = c.top.slice(0, n <= 12 ? 12 : 8);
+    const more = n - shown.length;
+    return `<div class="chips">${shown.map(([v]) => `<span class="chip">${esc(v)}</span>`).join("")}${more > 0 ? `<span class="muted" style="font-size:12.5px">+${more} more</span>` : ""}</div>`;
+  }
+  if (c.min != null) return `<span class="range">${compact(c.min)} – ${compact(c.max)}</span> <span class="muted" style="font-size:12.5px">· mean ${compact(c.mean)}</span>`;
+  return `<span class="muted">–</span>`;
+}
+
+function renderCols() {
+  const f = byFile[current];
+  const q = $("#colFilter").value.trim().toLowerCase();
+  const dimsOnly = $("#dimsOnly").checked;
+  const rows = f.columns.map((c, i) => ({ c, i })).filter(({ c }) => (!q || c.name.toLowerCase().includes(q)) && (!dimsOnly || c.role === "dimension"));
+  $("#colsTable tbody").innerHTML = rows.length ? rows.map(({ c, i }) => `
+    <tr>
+      <td class="r muted">${i + 1}</td>
+      <td class="cname">${esc(c.name)}</td>
+      <td class="dtype">${c.dtype}</td>
+      <td><span class="role ${c.role}">${c.role}</span></td>
+      <td class="r"><div class="nullcell"><span class="num">${c.nulls ? fmtInt(c.nulls) : "0"}</span><span class="track"><i style="width:${Math.min(100, c.null_pct)}%"></i></span></div></td>
+      <td class="r num">${c.distinct_capped ? "20K+" : fmtInt(c.distinct)}</td>
+      <td>${valuesCell(c)}</td>
+    </tr>`).join("") : `<tr><td colspan="7" class="muted">No columns match “${esc(q)}”.</td></tr>`;
+}
+
+function select(file) {
+  current = file;
+  const f = byFile[file];
+  document.querySelectorAll("#picker button").forEach(b => b.setAttribute("aria-pressed", b.dataset.file === file));
+  document.querySelectorAll("#filesTable tbody tr").forEach(tr => tr.classList.toggle("sel", tr.dataset.file === file));
+  $("#dTitle").innerHTML = `<span class="src ${f.source}">${f.source}</span> ${esc(f.short)}`;
+  $("#dFile").textContent = f.file;
+  $("#dDesc").textContent = f.desc;
+  const dims = f.columns.filter(c => c.role === "dimension").length;
+  const meas = f.columns.filter(c => c.role === "measure").length;
+  $("#dFacts").innerHTML = [[fmtInt(f.rows), "rows"], [f.n_cols, "columns"], [dims, "dimensions"], [meas, "measures"]]
+    .map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join("");
+  $("#dGrain").innerHTML = `<span class="muted">Row key:</span> ${f.grain.map(g => `<span class="chip">${esc(g)}</span>`).join("")}
+    ${f.grain_unique ? `<span class="pill ok">unique per row</span>` : `<span class="pill bad">duplicates</span>`}`;
+  renderCols();
+}
+$("#colFilter").addEventListener("input", renderCols);
+$("#dimsOnly").addEventListener("change", renderCols);
+select(DATA.files[0].file);
+
+/* ---------- ER diagram ---------- */
+const SVGNS = "http://www.w3.org/2000/svg";
+const svg = $("#er");
+const W = 210, HEAD = 46, LINE = 20, FOOT = 26;
+const LAYOUT = {
+  "PLFS_Education.csv": [24, 60],
+  "PLFSData_State_Education.csv": [330, 60],
+  "EUS_PLFS_Labour_Market_Indicators.csv": [24, 440],
+  "PLFSData_State.csv": [330, 440],
+  "Enrollmentstatemanagfementtype.csv": [912, 52],
+  "Teachersstatemanagfementtype.csv": [912, 274],
+  "schoolstatemanagfementtype.csv": [912, 496],
+};
+const boxes = {};
+const el = (tag, attrs, parent = svg) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+const txt = (x, y, s, attrs = {}, parent = svg) => { const t = el("text", { x, y, ...attrs }, parent); t.textContent = s; return t; };
+
+const defs = el("defs", {});
+defs.innerHTML = `
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="var(--muted)"/></marker>
+  <marker id="crow" viewBox="0 0 12 12" refX="12" refY="6" markerWidth="12" markerHeight="12" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 6 L12 6 M3 6 L12 0 M3 6 L12 12" stroke="var(--accent)" stroke-width="1.5" fill="none"/></marker>
+  <marker id="one" viewBox="0 0 12 12" refX="12" refY="6" markerWidth="12" markerHeight="12" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 6 L12 6 M7 0 L7 12" stroke="var(--accent)" stroke-width="1.5" fill="none"/></marker>
+  <marker id="oneU" viewBox="0 0 12 12" refX="12" refY="6" markerWidth="12" markerHeight="12" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 6 L12 6 M7 0 L7 12" stroke="var(--udise)" stroke-width="1.5" fill="none"/></marker>`;
+
+// cluster backgrounds
+const cluster = (x, y, w, h, label, color, tint) => {
+  el("rect", { x, y, width: w, height: h, rx: 12, fill: tint, "fill-opacity": 0.45, stroke: color, "stroke-opacity": 0.35 });
+  txt(x + 14, y + 22, label, { "font-family": "var(--font-body)", "font-size": 12, "font-weight": 600, "letter-spacing": "0.06em", fill: color });
+};
+cluster(8, 12, 552, 676, "PLFS · LABOUR FORCE SURVEY · 1999-00 → 2023-24", "var(--plfs)", "var(--plfs-tint)");
+cluster(896, 12, 242, 676, "UDISE+ · SCHOOLS · 2024-25", "var(--udise)", "var(--udise-tint)");
+
+const edgeLayer = el("g", {});
+function box(file) {
+  const f = byFile[file]; const [x, y] = LAYOUT[file];
+  const fields = f.grain;
+  const h = HEAD + fields.length * LINE + FOOT;
+  const color = f.source === "PLFS" ? "var(--plfs)" : "var(--udise)";
+  const g = el("g", {});
+  const title = el("title", {}, g); title.textContent = `${f.file} — ${fmtInt(f.rows)} rows, ${f.n_cols} columns`;
+  el("rect", { x, y, width: W, height: h, rx: 6, fill: "var(--surface)", stroke: color, "stroke-width": 1.4 }, g);
+  el("path", { d: `M${x} ${y + HEAD} H${x + W}`, stroke: "var(--line-strong)" }, g);
+  el("rect", { x, y, width: 5, height: h, rx: 2, fill: color }, g);
+  txt(x + 16, y + 20, f.short, { "font-family": "var(--font-display)", "font-weight": 600, "font-size": 14, fill: "var(--ink)" }, g);
+  const fn = f.file.length > 29 ? f.file.slice(0, 28) + "…" : f.file;
+  txt(x + 16, y + 37, fn, { "font-family": "var(--font-mono)", "font-size": 10.5, fill: "var(--muted)" }, g);
+  fields.forEach((name, i) => {
+    const ly = y + HEAD + 15 + i * LINE;
+    const isFK = name === "State_Code";
+    txt(x + 14, ly, isFK ? "K FK" : "K", { "font-family": "var(--font-mono)", "font-size": 9.5, "font-weight": 500, fill: isFK ? "var(--accent)" : "var(--muted)" }, g);
+    txt(x + 46, ly, name, { "font-family": "var(--font-mono)", "font-size": name.length > 20 ? 10.5 : 11.5, fill: "var(--ink)" }, g);
+  });
+  const meas = f.columns.filter(c => c.role === "measure").length;
+  txt(x + 16, y + h - 9, `${fmtInt(f.rows)} rows · + ${meas} measures`, { "font-size": 11.5, fill: "var(--muted)", "font-family": "var(--font-body)", "font-style": "italic" }, g);
+  boxes[file] = { x, y, w: W, h, cx: x + W / 2, cy: y + h / 2 };
+}
+Object.keys(LAYOUT).forEach(box);
+
+// proposed bridge entity
+const S = { x: 618, y: 286, w: 214, h: HEAD + 3 * LINE + FOOT };
+(() => {
+  const g = el("g", {});
+  el("rect", { x: S.x, y: S.y, width: S.w, height: S.h, rx: 6, fill: "var(--surface)", stroke: "var(--accent)", "stroke-width": 1.4, "stroke-dasharray": "6 4" }, g);
+  el("path", { d: `M${S.x} ${S.y + HEAD} H${S.x + S.w}`, stroke: "var(--line-strong)" }, g);
+  txt(S.x + 14, S.y + 20, "State (proposed)", { "font-family": "var(--font-display)", "font-weight": 600, "font-size": 14, fill: "var(--accent)" }, g);
+  txt(S.x + 14, S.y + 37, "bridge table to build", { "font-size": 11, fill: "var(--muted)", "font-family": "var(--font-body)" }, g);
+  [["PK", "State_Code"], ["", "plfs_state_name"], ["", "udise_state_name"]].forEach(([k, n], i) => {
+    const ly = S.y + HEAD + 15 + i * LINE;
+    txt(S.x + 14, ly, k, { "font-family": "var(--font-mono)", "font-size": 10, "font-weight": 500, fill: "var(--accent)" }, g);
+    txt(S.x + 44, ly, n, { "font-family": "var(--font-mono)", "font-size": 12, fill: "var(--ink)" }, g);
+  });
+  txt(S.x + 14, S.y + S.h - 9, "37 codes · 35 in both sources", { "font-size": 11.5, fill: "var(--muted)", "font-family": "var(--font-body)", "font-style": "italic" }, g);
+})();
+svg.appendChild(edgeLayer); // edges drawn above clusters, below nothing else important
+
+function label(x, y, lines, anchor = "middle", pill) {
+  const g = el("g", {}, edgeLayer);
+  lines.forEach((s, i) => txt(x, y + i * 14, s, { "text-anchor": anchor, "font-size": 11.5, "font-family": i === 0 ? "var(--font-mono)" : "var(--font-body)", fill: i === 0 ? "var(--ink)" : "var(--muted)", "paint-order": "stroke", stroke: "var(--surface)", "stroke-width": 4, "stroke-linejoin": "round" }, g));
+  if (pill) {
+    const [ok, text] = pill;
+    const w = text.length * 6.6 + 14;
+    const px = anchor === "middle" ? x - w / 2 : anchor === "end" ? x - w : x;
+    const py = y + lines.length * 14 - 6;
+    el("rect", { x: px, y: py, width: w, height: 17, rx: 8.5, fill: ok ? "var(--ok-tint)" : "var(--warn-tint)" }, g);
+    txt(px + w / 2, py + 12.5, text, { "text-anchor": "middle", "font-size": 10.5, "font-weight": 600, "font-family": "var(--font-body)", fill: ok ? "var(--ok)" : "var(--warn)" }, g);
+  }
+}
+const B = f => boxes[f];
+const EDU = "PLFSData_State_Education.csv", ST = "PLFSData_State.csv", NEDU = "PLFS_Education.csv", NAT = "EUS_PLFS_Labour_Market_Indicators.csv";
+const ENR = "Enrollmentstatemanagfementtype.csv", TCH = "Teachersstatemanagfementtype.csv", SCH = "schoolstatemanagfementtype.csv";
+
+// slice edges (parent → child), horizontal
+[[EDU, NEDU], [ST, NAT]].forEach(([p, c]) => {
+  const a = B(p), b = B(c); const y = Math.min(a.y + a.h, b.y + b.h) - 70;
+  el("path", { d: `M${a.x} ${y} H${b.x + b.w + 2}`, stroke: "var(--muted)", "stroke-width": 1.6, fill: "none", "marker-end": "url(#arrow)" }, edgeLayer);
+  label((a.x + b.x + b.w) / 2, y - 26, ["State = 'All'"], "middle", [true, "exact"]);
+});
+// slice edges (education = All), vertical
+[[EDU, ST], [NEDU, NAT]].forEach(([p, c]) => {
+  const a = B(p), b = B(c); const x = a.x + a.w / 2;
+  el("path", { d: `M${x} ${a.y + a.h} V${b.y - 2}`, stroke: "var(--muted)", "stroke-width": 1.6, fill: "none", "marker-end": "url(#arrow)" }, edgeLayer);
+  label(x + 10, (a.y + a.h + b.y) / 2 - 14, ["education = 'All'", "differs in 4 rounds"], "start", [false, "≈ close"]);
+});
+// many-to-one to State bridge
+const curve = (x1, y1, x2, y2) => { const mx = (x1 + x2) / 2; return `M${x1} ${y1} C${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`; };
+[[EDU, S.y + 28], [ST, S.y + S.h - 28]].forEach(([f, ty]) => {
+  const a = B(f); const sy = f === EDU ? a.y + a.h - 40 : a.y + 40;
+  el("path", { d: curve(a.x + a.w, sy, S.x, ty), stroke: "var(--accent)", "stroke-width": 1.6, "stroke-dasharray": "2 4", fill: "none", "marker-start": "url(#crow)", "marker-end": "url(#one)" }, edgeLayer);
+});
+label(S.x + S.w / 2, S.y - 14, ["N : 1 on State_Code"], "middle");
+[ENR, TCH, SCH].forEach((f, i) => {
+  const a = B(f); const ty = S.y + 34 + i * 26;
+  el("path", { d: curve(a.x, a.cy, S.x + S.w, ty), stroke: "var(--accent)", "stroke-width": 1.6, "stroke-dasharray": "2 4", fill: "none", "marker-start": "url(#crow)", "marker-end": "url(#one)" }, edgeLayer);
+});
+// UDISE 1:1
+[[ENR, TCH], [TCH, SCH]].forEach(([p, c]) => {
+  const a = B(p), b = B(c); const x = a.x + a.w - 40;
+  el("path", { d: `M${x} ${a.y + a.h} V${b.y}`, stroke: "var(--udise)", "stroke-width": 1.6, fill: "none", "marker-start": "url(#oneU)", "marker-end": "url(#oneU)" }, edgeLayer);
+  txt(x - 10, (a.y + a.h + b.y) / 2 + 4, "1 : 1", { "text-anchor": "end", "font-size": 11.5, "font-weight": 600, "font-family": "var(--font-body)", fill: "var(--udise)" }, edgeLayer);
+});
+// boxes on top of edges
+svg.querySelectorAll(":scope > g").forEach(g => { if (g !== edgeLayer) svg.appendChild(g); });
+
+$("#rels").innerHTML = DATA.relations.map(r => {
+  const a = byFile[r.a], b = byFile[r.b];
+  const kind = r.kind === "slice" ? `${esc(b.short)} = ${esc(a.short)} where <span class="mono">${esc(r.label)}</span>` : `${esc(a.short)} ↔ ${esc(b.short)} · one-to-one`;
+  return `<div class="rel"><div class="pair">${kind}</div><div class="muted">${esc(r.note)}</div><div>${r.exact ? `<span class="pill ok">exact</span>` : `<span class="pill warn">≈ close</span>`}</div></div>`;
+}).join("") + `<div class="rel"><div class="pair">PLFS ↔ UDISE via <span class="mono">State_Code</span> (+ <span class="mono">sector</span>)</div><div class="muted">Many-to-one through the proposed State table. State names can't be used, and Year has no overlap.</div><div><span class="pill warn">needs bridge</span></div></div>`;
+
+/* ---------- shared keys matrix ---------- */
+const colOrder = DATA.files.map(f => f.file);
+const head = `<thead><tr><th>Column</th>${DATA.files.map(f => `<th class="fh"><small class="src ${f.source}">${f.source}</small>${esc(f.short)}</th>`).join("")}<th>Status</th><th>What it means</th></tr></thead>`;
+const statusPill = s => s === "match" ? `<span class="pill ok">Match</span>` : s === "split" ? `<span class="pill bad">Split</span>` : `<span class="pill warn">Partial</span>`;
+const body = DATA.shared.map(s => `<tr><td class="cname mono" style="font-size:13px;white-space:nowrap">${esc(s.column)}</td>${colOrder.map(fn => {
+  const c = byFile[fn].columns.find(c => c.name === s.column);
+  return c ? `<td class="cell has">${fmtInt(c.distinct)}</td>` : `<td class="cell no">·</td>`;
+}).join("")}<td>${statusPill(s.status)}</td><td class="note">${esc(s.note)}</td></tr>`).join("");
+$("#matrix").innerHTML = head + `<tbody>${body}</tbody>`;
+
+/* ---------- issues ---------- */
+const sevPill = { high: `<span class="pill bad">High</span>`, med: `<span class="pill warn">Medium</span>`, low: `<span class="pill neutral">Low</span>` };
+$("#issues").innerHTML = DATA.issues.map(i => `<div class="issue"><div>${sevPill[i.sev]}</div><div><h3>${esc(i.title)}</h3><p>${esc(i.body)}</p></div></div>`).join("");
+
+$("#foot").innerHTML = `Generated ${DATA.generated} from <span class="mono">${esc(DATA.folder)}</span> by <span class="mono">profile_csvs.py</span> and <span class="mono">build_viewer.py</span>. Counts are survey-weighted estimates and published totals, not raw records.`;
+</script>

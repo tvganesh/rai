@@ -1,0 +1,6310 @@
+{
+ "folder": "processed",
+ "files": [
+  {
+   "file": "EUS_PLFS_Labour_Market_Indicators.csv",
+   "bytes": 342850,
+   "rows": 2250,
+   "n_cols": 22,
+   "columns": [
+    {
+     "name": "geo_id",
+     "dtype": "integer",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "min": 356.0,
+     "max": 356.0,
+     "mean": 356.0,
+     "top": [
+      [
+       "356",
+       2250
+      ]
+     ],
+     "values": [
+      "356"
+     ]
+    },
+    {
+     "name": "ISO_Alpha3_code",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "top": [
+      [
+       "IND",
+       2250
+      ]
+     ],
+     "values": [
+      "IND"
+     ]
+    },
+    {
+     "name": "Country",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "top": [
+      [
+       "India",
+       2250
+      ]
+     ],
+     "values": [
+      "India"
+     ]
+    },
+    {
+     "name": "Age_Group",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 5,
+     "distinct_capped": false,
+     "top": [
+      [
+       "All Ages",
+       450
+      ],
+      [
+       "15 Plus",
+       450
+      ],
+      [
+       "15 to 64",
+       450
+      ],
+      [
+       "15 to 59",
+       450
+      ],
+      [
+       "15 to 29",
+       450
+      ]
+     ],
+     "values": [
+      "15 Plus",
+      "15 to 29",
+      "15 to 59",
+      "15 to 64",
+      "All Ages"
+     ]
+    },
+    {
+     "name": "Year",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 10,
+     "distinct_capped": false,
+     "top": [
+      [
+       "1999-00",
+       225
+      ],
+      [
+       "2004-05",
+       225
+      ],
+      [
+       "2011-12",
+       225
+      ],
+      [
+       "2017-18",
+       225
+      ],
+      [
+       "2018-19",
+       225
+      ],
+      [
+       "2019-20",
+       225
+      ],
+      [
+       "2020-21",
+       225
+      ],
+      [
+       "2021-22",
+       225
+      ],
+      [
+       "2022-23",
+       225
+      ],
+      [
+       "2023-24",
+       225
+      ]
+     ],
+     "values": [
+      "1999-00",
+      "2004-05",
+      "2011-12",
+      "2017-18",
+      "2018-19",
+      "2019-20",
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24"
+     ]
+    },
+    {
+     "name": "sector",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 3,
+     "distinct_capped": false,
+     "top": [
+      [
+       "Total",
+       750
+      ],
+      [
+       "Rural",
+       750
+      ],
+      [
+       "Urban",
+       750
+      ]
+     ],
+     "values": [
+      "Rural",
+      "Total",
+      "Urban"
+     ]
+    },
+    {
+     "name": "sex",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 3,
+     "distinct_capped": false,
+     "top": [
+      [
+       "Persons",
+       750
+      ],
+      [
+       "Male",
+       750
+      ],
+      [
+       "Female",
+       750
+      ]
+     ],
+     "values": [
+      "Female",
+      "Male",
+      "Persons"
+     ]
+    },
+    {
+     "name": "social_group",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 5,
+     "distinct_capped": false,
+     "top": [
+      [
+       "All",
+       450
+      ],
+      [
+       "General",
+       450
+      ],
+      [
+       "OBC",
+       450
+      ],
+      [
+       "SC",
+       450
+      ],
+      [
+       "ST",
+       450
+      ]
+     ],
+     "values": [
+      "All",
+      "General",
+      "OBC",
+      "SC",
+      "ST"
+     ]
+    },
+    {
+     "name": "Casual Worers",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 2202,
+     "distinct_capped": false,
+     "min": 24109.0,
+     "max": 125801958.0,
+     "mean": 15839928.119111111,
+     "sample": [
+      "121152330",
+      "21332147",
+      "41784372",
+      "40744225",
+      "17291585"
+     ]
+    },
+    {
+     "name": "Non Worker",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 2250,
+     "distinct_capped": false,
+     "min": 438781.0,
+     "max": 679694087.0,
+     "mean": 60972454.05288889,
+     "sample": [
+      "544894260",
+      "206415248",
+      "193028775",
+      "103503905",
+      "41946333"
+     ]
+    },
+    {
+     "name": "Regular Worker",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 2175,
+     "distinct_capped": false,
+     "min": 68016.0,
+     "max": 114331247.0,
+     "mean": 13176454.684444444,
+     "sample": [
+      "50946083",
+      "25136412",
+      "15315440",
+      "7789313",
+      "2704917"
+     ]
+    },
+    {
+     "name": "Self Employed",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 2242,
+     "distinct_capped": false,
+     "min": 35656.0,
+     "max": 307195943.0,
+     "mean": 33825441.63955556,
+     "sample": [
+      "191244815",
+      "69727689",
+      "75796935",
+      "26326706",
+      "19393486"
+     ]
+    },
+    {
+     "name": "Unemployed",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1830,
+     "distinct_capped": false,
+     "min": 25417.0,
+     "max": 24094467.0,
+     "mean": 2884950.626222222,
+     "sample": [
+      "8370002",
+      "3911709",
+      "2559663",
+      "1510127",
+      "388503"
+     ]
+    },
+    {
+     "name": "Total Population",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 2250,
+     "distinct_capped": false,
+     "min": 1126283.0,
+     "max": 1204324355.0,
+     "mean": 126699229.11288889,
+     "sample": [
+      "916607490",
+      "326523204",
+      "328485185",
+      "179874277",
+      "81724824"
+     ]
+    },
+    {
+     "name": "Labour Force",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 2249,
+     "distinct_capped": false,
+     "min": 269810.0,
+     "max": 543041355.0,
+     "mean": 65726775.06977778,
+     "sample": [
+      "371713230",
+      "120107956",
+      "135456411",
+      "76370372",
+      "39778491"
+     ]
+    },
+    {
+     "name": "Work Force",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 2248,
+     "distinct_capped": false,
+     "min": 185851.0,
+     "max": 525778333.0,
+     "mean": 62841824.44,
+     "sample": [
+      "363343228",
+      "116196247",
+      "132896747",
+      "74860245",
+      "39389988"
+     ]
+    },
+    {
+     "name": "Labour Force Participation Rate (LFPR)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1900,
+     "distinct_capped": false,
+     "min": 11.71,
+     "max": 91.34,
+     "mean": 52.25944000000005,
+     "sample": [
+      "40.55",
+      "36.78",
+      "41.24",
+      "42.46",
+      "48.67"
+     ]
+    },
+    {
+     "name": "Workforce Particpation Rate (WPR)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1917,
+     "distinct_capped": false,
+     "min": 9.52,
+     "max": 90.38,
+     "mean": 49.457231111111135,
+     "sample": [
+      "39.64",
+      "35.59",
+      "40.46",
+      "41.62",
+      "48.2"
+     ]
+    },
+    {
+     "name": "Unemployment Rate (UR)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1018,
+     "distinct_capped": false,
+     "min": 0.34,
+     "max": 37.43,
+     "mean": 5.977062222222228,
+     "sample": [
+      "2.25",
+      "3.26",
+      "1.89",
+      "1.98",
+      "0.98"
+     ]
+    },
+    {
+     "name": "Self Employed  (%)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1768,
+     "distinct_capped": false,
+     "min": 17.35,
+     "max": 82.85,
+     "mean": 48.83751111111118,
+     "sample": [
+      "52.63",
+      "60.01",
+      "57.03",
+      "35.17",
+      "49.23"
+     ]
+    },
+    {
+     "name": "Regular Worker (%)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1762,
+     "distinct_capped": false,
+     "min": 1.69,
+     "max": 71.79,
+     "mean": 26.26003555555553,
+     "sample": [
+      "14.02",
+      "21.63",
+      "11.52",
+      "10.41",
+      "6.87"
+     ]
+    },
+    {
+     "name": "Casual Workers  (%)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1710,
+     "distinct_capped": false,
+     "min": 1.14,
+     "max": 61.51,
+     "mean": 24.90249333333336,
+     "sample": [
+      "33.34",
+      "18.36",
+      "31.44",
+      "54.43",
+      "43.9"
+     ]
+    }
+   ],
+   "grain": {
+    "key": [
+     "geo_id",
+     "ISO_Alpha3_code",
+     "Country",
+     "Age_Group",
+     "Year",
+     "sector",
+     "sex",
+     "social_group"
+    ],
+    "unique_combos": 2250,
+    "duplicate_rows": 0
+   }
+  },
+  {
+   "file": "Enrollmentstatemanagfementtype.csv",
+   "bytes": 185315,
+   "rows": 2050,
+   "n_cols": 14,
+   "columns": [
+    {
+     "name": "geo_id",
+     "dtype": "integer",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "min": 356.0,
+     "max": 356.0,
+     "mean": 356.0,
+     "top": [
+      [
+       "356",
+       2050
+      ]
+     ],
+     "values": [
+      "356"
+     ]
+    },
+    {
+     "name": "ISO_Alpha3_code",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "top": [
+      [
+       "IND",
+       2050
+      ]
+     ],
+     "values": [
+      "IND"
+     ]
+    },
+    {
+     "name": "Country",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "top": [
+      [
+       "India",
+       2050
+      ]
+     ],
+     "values": [
+      "India"
+     ]
+    },
+    {
+     "name": "State",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 37,
+     "distinct_capped": false,
+     "top": [
+      [
+       "All India",
+       72
+      ],
+      [
+       "UTTAR PRADESH",
+       70
+      ],
+      [
+       "WEST BENGAL",
+       70
+      ],
+      [
+       "JHARKHAND",
+       68
+      ],
+      [
+       "ANDHRA PRADESH",
+       66
+      ],
+      [
+       "BIHAR",
+       66
+      ],
+      [
+       "MADHYA PRADESH",
+       66
+      ],
+      [
+       "MAHARASHTRA",
+       66
+      ],
+      [
+       "UTTARAKHAND",
+       66
+      ],
+      [
+       "CHHATTISGARH",
+       65
+      ],
+      [
+       "KARNATAKA",
+       65
+      ],
+      [
+       "ODISHA",
+       65
+      ]
+     ],
+     "values": [
+      "ANDAMAN & NICOBAR ISLANDS",
+      "ANDHRA PRADESH",
+      "ARUNACHAL PRADESH",
+      "ASSAM",
+      "All India",
+      "BIHAR",
+      "CHANDIGARH",
+      "CHHATTISGARH",
+      "DADRA & NAGAR HAVELI AND DAMAN & DIU",
+      "DELHI",
+      "GOA",
+      "GUJARAT",
+      "HARYANA",
+      "HIMACHAL PRADESH",
+      "JAMMU & KASHMIR",
+      "JHARKHAND",
+      "KARNATAKA",
+      "KERALA",
+      "LADAKH",
+      "LAKSHADWEEP",
+      "MADHYA PRADESH",
+      "MAHARASHTRA",
+      "MANIPUR",
+      "MEGHALAYA",
+      "MIZORAM",
+      "NAGALAND",
+      "ODISHA",
+      "PUDUCHERRY",
+      "PUNJAB",
+      "RAJASTHAN",
+      "SIKKIM",
+      "TAMIL NADU",
+      "TELANGANA",
+      "TRIPURA",
+      "UTTAR PRADESH",
+      "UTTARAKHAND",
+      "WEST BENGAL"
+     ]
+    },
+    {
+     "name": "State_Code",
+     "dtype": "integer",
+     "role": "dimension",
+     "nulls": 72,
+     "null_pct": 3.51,
+     "distinct": 36,
+     "distinct_capped": false,
+     "min": 1.0,
+     "max": 37.0,
+     "mean": 18.716885743174924,
+     "top": [
+      [
+       "9",
+       70
+      ],
+      [
+       "19",
+       70
+      ],
+      [
+       "20",
+       68
+      ],
+      [
+       "28",
+       66
+      ],
+      [
+       "10",
+       66
+      ],
+      [
+       "23",
+       66
+      ],
+      [
+       "27",
+       66
+      ],
+      [
+       "5",
+       66
+      ],
+      [
+       "22",
+       65
+      ],
+      [
+       "29",
+       65
+      ],
+      [
+       "21",
+       65
+      ],
+      [
+       "3",
+       65
+      ]
+     ],
+     "values": [
+      "1",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "2",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "27",
+      "28",
+      "29",
+      "3",
+      "30",
+      "31",
+      "32",
+      "33",
+      "34",
+      "35",
+      "36",
+      "37",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9"
+     ]
+    },
+    {
+     "name": "Year",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "top": [
+      [
+       "2024-25",
+       2050
+      ]
+     ],
+     "values": [
+      "2024-25"
+     ]
+    },
+    {
+     "name": "sector",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 3,
+     "distinct_capped": false,
+     "top": [
+      [
+       "Total",
+       719
+      ],
+      [
+       "Urban",
+       674
+      ],
+      [
+       "Rural",
+       657
+      ]
+     ],
+     "values": [
+      "Rural",
+      "Total",
+      "Urban"
+     ]
+    },
+    {
+     "name": "management_label",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 6,
+     "distinct_capped": false,
+     "top": [
+      [
+       "All Management",
+       416
+      ],
+      [
+       "State Government",
+       399
+      ],
+      [
+       "Private Unaided",
+       389
+      ],
+      [
+       "Govt. Aided",
+       335
+      ],
+      [
+       "Others",
+       275
+      ],
+      [
+       "Central Government",
+       236
+      ]
+     ],
+     "values": [
+      "All Management",
+      "Central Government",
+      "Govt. Aided",
+      "Others",
+      "Private Unaided",
+      "State Government"
+     ]
+    },
+    {
+     "name": "school_type_label",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 4,
+     "distinct_capped": false,
+     "top": [
+      [
+       "All Types",
+       604
+      ],
+      [
+       "Co-Ed",
+       602
+      ],
+      [
+       "Girls",
+       429
+      ],
+      [
+       "Boys",
+       415
+      ]
+     ],
+     "values": [
+      "All Types",
+      "Boys",
+      "Co-Ed",
+      "Girls"
+     ]
+    },
+    {
+     "name": "Higher Secondary School",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1481,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 92562974.0,
+     "mean": 722442.723902439,
+     "sample": [
+      "92562974",
+      "2242104",
+      "83630247",
+      "6690623",
+      "1653113"
+     ]
+    },
+    {
+     "name": "Primary School",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1237,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 47951144.0,
+     "mean": 374252.8312195122,
+     "sample": [
+      "47951144",
+      "420126",
+      "46882560",
+      "648458",
+      "3579"
+     ]
+    },
+    {
+     "name": "Secondary School",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1384,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 38213091.0,
+     "mean": 298248.51512195123,
+     "sample": [
+      "38213091",
+      "416012",
+      "36358911",
+      "1438168",
+      "99541"
+     ]
+    },
+    {
+     "name": "Upper primary School",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1305,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 68205471.0,
+     "mean": 532335.3834146342,
+     "sample": [
+      "68205471",
+      "486992",
+      "66690046",
+      "1028433",
+      "4948"
+     ]
+    },
+    {
+     "name": "Total_Enrollment",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1751,
+     "distinct_capped": false,
+     "min": 6.0,
+     "max": 246932680.0,
+     "mean": 1927279.4536585365,
+     "sample": [
+      "246932680",
+      "3565234",
+      "233561764",
+      "9805682",
+      "1761181"
+     ]
+    }
+   ],
+   "grain": {
+    "key": [
+     "geo_id",
+     "ISO_Alpha3_code",
+     "Country",
+     "State",
+     "State_Code",
+     "Year",
+     "sector",
+     "management_label",
+     "school_type_label"
+    ],
+    "unique_combos": 2050,
+    "duplicate_rows": 0
+   }
+  },
+  {
+   "file": "PLFSData_State.csv",
+   "bytes": 14887356,
+   "rows": 79832,
+   "n_cols": 25,
+   "columns": [
+    {
+     "name": "(unnamed index)",
+     "dtype": "integer",
+     "role": "index",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": null,
+     "distinct_capped": true,
+     "min": 0.0,
+     "max": 83302.0,
+     "mean": 41792.95704729933,
+     "sample": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4"
+     ]
+    },
+    {
+     "name": "geo_id",
+     "dtype": "integer",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "min": 356.0,
+     "max": 356.0,
+     "mean": 356.0,
+     "top": [
+      [
+       "356",
+       79832
+      ]
+     ],
+     "values": [
+      "356"
+     ]
+    },
+    {
+     "name": "ISO_Alpha3_code",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "top": [
+      [
+       "IND",
+       79832
+      ]
+     ],
+     "values": [
+      "IND"
+     ]
+    },
+    {
+     "name": "Country",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "top": [
+      [
+       "India",
+       79832
+      ]
+     ],
+     "values": [
+      "India"
+     ]
+    },
+    {
+     "name": "State",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 37,
+     "distinct_capped": false,
+     "top": [
+      [
+       "All",
+       2250
+      ],
+      [
+       "Andhra Pradesh",
+       2250
+      ],
+      [
+       "Assam",
+       2250
+      ],
+      [
+       "Bihar",
+       2250
+      ],
+      [
+       "Gujarat",
+       2250
+      ],
+      [
+       "Himachal Pradesh",
+       2250
+      ],
+      [
+       "Karnataka",
+       2250
+      ],
+      [
+       "Kerala",
+       2250
+      ],
+      [
+       "Madhya Pradesh",
+       2250
+      ],
+      [
+       "Maharahstra",
+       2250
+      ],
+      [
+       "Manipur",
+       2250
+      ],
+      [
+       "Odisha",
+       2250
+      ]
+     ],
+     "values": [
+      "All",
+      "Andaman & N. Island",
+      "Andhra Pradesh",
+      "Arunachal Pradesh",
+      "Assam",
+      "Bihar",
+      "Chandigarh",
+      "Chhattisgarh",
+      "D&D",
+      "D&N",
+      "Delhi",
+      "Goa",
+      "Gujarat",
+      "Haryana",
+      "Himachal Pradesh",
+      "Jammu & Kashmir",
+      "Jharkhand",
+      "Karnataka",
+      "Kerala",
+      "Lakshadweep",
+      "Madhya Pradesh",
+      "Maharahstra",
+      "Manipur",
+      "Meghalaya",
+      "Mizoram",
+      "Nagaland",
+      "Odisha",
+      "Pondicherry",
+      "Punjab",
+      "Rajasthan",
+      "Sikkim",
+      "Tamilnadu",
+      "Telangana",
+      "Tripura",
+      "Uttar Pradesh",
+      "Uttarakhand",
+      "West Bengal"
+     ]
+    },
+    {
+     "name": "State_Code",
+     "dtype": "integer",
+     "role": "dimension",
+     "nulls": 2250,
+     "null_pct": 2.82,
+     "distinct": 35,
+     "distinct_capped": false,
+     "min": 1.0,
+     "max": 36.0,
+     "mean": 18.208398855404603,
+     "top": [
+      [
+       "25",
+       4292
+      ],
+      [
+       "28",
+       2250
+      ],
+      [
+       "18",
+       2250
+      ],
+      [
+       "10",
+       2250
+      ],
+      [
+       "24",
+       2250
+      ],
+      [
+       "2",
+       2250
+      ],
+      [
+       "29",
+       2250
+      ],
+      [
+       "32",
+       2250
+      ],
+      [
+       "23",
+       2250
+      ],
+      [
+       "27",
+       2250
+      ],
+      [
+       "14",
+       2250
+      ],
+      [
+       "21",
+       2250
+      ]
+     ],
+     "values": [
+      "1",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "2",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "27",
+      "28",
+      "29",
+      "3",
+      "30",
+      "31",
+      "32",
+      "33",
+      "34",
+      "35",
+      "36",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9"
+     ]
+    },
+    {
+     "name": "Age_Group",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 5,
+     "distinct_capped": false,
+     "top": [
+      [
+       "All Ages",
+       16012
+      ],
+      [
+       "15 Plus",
+       16012
+      ],
+      [
+       "15 to 64",
+       16011
+      ],
+      [
+       "15 to 59",
+       16009
+      ],
+      [
+       "15 to 29",
+       15788
+      ]
+     ],
+     "values": [
+      "15 Plus",
+      "15 to 29",
+      "15 to 59",
+      "15 to 64",
+      "All Ages"
+     ]
+    },
+    {
+     "name": "Year",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 10,
+     "distinct_capped": false,
+     "top": [
+      [
+       "2019-20",
+       8169
+      ],
+      [
+       "2017-18",
+       8115
+      ],
+      [
+       "2020-21",
+       8093
+      ],
+      [
+       "2022-23",
+       8085
+      ],
+      [
+       "2023-24",
+       8078
+      ],
+      [
+       "2018-19",
+       8068
+      ],
+      [
+       "2021-22",
+       8051
+      ],
+      [
+       "2011-12",
+       7934
+      ],
+      [
+       "2004-05",
+       7874
+      ],
+      [
+       "1999-00",
+       7365
+      ]
+     ],
+     "values": [
+      "1999-00",
+      "2004-05",
+      "2011-12",
+      "2017-18",
+      "2018-19",
+      "2019-20",
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24"
+     ]
+    },
+    {
+     "name": "sector",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 3,
+     "distinct_capped": false,
+     "top": [
+      [
+       "Total",
+       26976
+      ],
+      [
+       "Urban",
+       26881
+      ],
+      [
+       "Rural",
+       25975
+      ]
+     ],
+     "values": [
+      "Rural",
+      "Total",
+      "Urban"
+     ]
+    },
+    {
+     "name": "sex",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 3,
+     "distinct_capped": false,
+     "top": [
+      [
+       "Persons",
+       26700
+      ],
+      [
+       "Male",
+       26648
+      ],
+      [
+       "Female",
+       26484
+      ]
+     ],
+     "values": [
+      "Female",
+      "Male",
+      "Persons"
+     ]
+    },
+    {
+     "name": "social_group",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 5,
+     "distinct_capped": false,
+     "top": [
+      [
+       "All",
+       16365
+      ],
+      [
+       "ST",
+       15981
+      ],
+      [
+       "General",
+       15978
+      ],
+      [
+       "OBC",
+       15909
+      ],
+      [
+       "SC",
+       15599
+      ]
+     ],
+     "values": [
+      "All",
+      "General",
+      "OBC",
+      "SC",
+      "ST"
+     ]
+    },
+    {
+     "name": "Casual Worker",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": null,
+     "distinct_capped": true,
+     "min": 0.0,
+     "max": 125801958.1,
+     "mean": 892870.985292857,
+     "sample": [
+      "121152329.9",
+      "21332147.19",
+      "41784372.45",
+      "40744224.83",
+      "17291585.39"
+     ]
+    },
+    {
+     "name": "Non Worker",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": null,
+     "distinct_capped": true,
+     "min": 0.0,
+     "max": 679694086.6,
+     "mean": 3436918.0684244675,
+     "sample": [
+      "544894260.3",
+      "206415248.1",
+      "193028774.8",
+      "103503904.8",
+      "41946332.54"
+     ]
+    },
+    {
+     "name": "Regular Worker",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": null,
+     "distinct_capped": true,
+     "min": 0.0,
+     "max": 114331246.9,
+     "mean": 742735.3200579413,
+     "sample": [
+      "50946082.53",
+      "25136411.76",
+      "15315439.96",
+      "7789313.353",
+      "2704917.467"
+     ]
+    },
+    {
+     "name": "Self Employed",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": null,
+     "distinct_capped": true,
+     "min": 0.0,
+     "max": 307195943.4,
+     "mean": 1906685.1314590776,
+     "sample": [
+      "191244815.3",
+      "69727688.53",
+      "75796934.82",
+      "26326706.36",
+      "19393485.64"
+     ]
+    },
+    {
+     "name": "Unemployed",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": null,
+     "distinct_capped": true,
+     "min": 0.0,
+     "max": 24094466.8,
+     "mean": 162619.97478938798,
+     "sample": [
+      "8370001.963",
+      "3911708.716",
+      "2559663.297",
+      "1510127.42",
+      "388502.5298"
+     ]
+    },
+    {
+     "name": "Total Population",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": null,
+     "distinct_capped": true,
+     "min": 2.5875,
+     "max": 1204324355.0,
+     "mean": 7141829.479960042,
+     "sample": [
+      "916607490",
+      "326523204.3",
+      "328485185.3",
+      "179874276.8",
+      "81724823.57"
+     ]
+    },
+    {
+     "name": "Labour Force",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": null,
+     "distinct_capped": true,
+     "min": 0.0,
+     "max": 543041355.1,
+     "mean": 3704911.4115526886,
+     "sample": [
+      "371713229.7",
+      "120107956.2",
+      "135456410.5",
+      "76370371.96",
+      "39778491.03"
+     ]
+    },
+    {
+     "name": "Work Force",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": null,
+     "distinct_capped": true,
+     "min": 0.0,
+     "max": 525778332.9,
+     "mean": 3542291.4367761984,
+     "sample": [
+      "363343227.7",
+      "116196247.5",
+      "132896747.2",
+      "74860244.54",
+      "39389988.5"
+     ]
+    },
+    {
+     "name": "Labour Force Participation Rate (LFPR)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 9211,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 100.0,
+     "mean": 52.372199744463025,
+     "sample": [
+      "40.55",
+      "36.78",
+      "41.24",
+      "42.46",
+      "48.67"
+     ]
+    },
+    {
+     "name": "Workforce Particpation Rate (WPR)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 9189,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 100.0,
+     "mean": 48.86176984166751,
+     "sample": [
+      "39.64",
+      "35.59",
+      "40.46",
+      "41.62",
+      "48.2"
+     ]
+    },
+    {
+     "name": "Unemployment Rate (UR)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 903,
+     "null_pct": 1.13,
+     "distinct": 4617,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 100.0,
+     "mean": 7.837399941719818,
+     "sample": [
+      "2.25",
+      "3.26",
+      "1.89",
+      "1.98",
+      "0.98"
+     ]
+    },
+    {
+     "name": "Self Employed  (%)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 1053,
+     "null_pct": 1.32,
+     "distinct": 9206,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 100.0,
+     "mean": 46.069395016438726,
+     "sample": [
+      "52.63",
+      "60.01",
+      "57.03",
+      "35.17",
+      "49.23"
+     ]
+    },
+    {
+     "name": "Regular Worker (%)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 1053,
+     "null_pct": 1.32,
+     "distinct": 8792,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 100.0,
+     "mean": 34.44485865522512,
+     "sample": [
+      "14.02",
+      "21.63",
+      "11.52",
+      "10.41",
+      "6.87"
+     ]
+    },
+    {
+     "name": "Casual Workers  (%)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 1053,
+     "null_pct": 1.32,
+     "distinct": 6910,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 100.0,
+     "mean": 19.485745820586686,
+     "sample": [
+      "33.34",
+      "18.36",
+      "31.44",
+      "54.43",
+      "43.9"
+     ]
+    }
+   ],
+   "grain": {
+    "key": [
+     "geo_id",
+     "ISO_Alpha3_code",
+     "Country",
+     "State",
+     "State_Code",
+     "Age_Group",
+     "Year",
+     "sector",
+     "sex",
+     "social_group"
+    ],
+    "unique_combos": 79832,
+    "duplicate_rows": 0
+   }
+  },
+  {
+   "file": "PLFSData_State_Education.csv",
+   "bytes": 89439165,
+   "rows": 460724,
+   "n_cols": 26,
+   "columns": [
+    {
+     "name": "(unnamed index)",
+     "dtype": "integer",
+     "role": "index",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": null,
+     "distinct_capped": true,
+     "min": 0.0,
+     "max": 469970.0,
+     "mean": 235408.61098618695,
+     "sample": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4"
+     ]
+    },
+    {
+     "name": "geo_id",
+     "dtype": "integer",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "min": 356.0,
+     "max": 356.0,
+     "mean": 356.0,
+     "top": [
+      [
+       "356",
+       460724
+      ]
+     ],
+     "values": [
+      "356"
+     ]
+    },
+    {
+     "name": "ISO_Alpha3_code",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "top": [
+      [
+       "IND",
+       460724
+      ]
+     ],
+     "values": [
+      "IND"
+     ]
+    },
+    {
+     "name": "Country",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "top": [
+      [
+       "India",
+       460724
+      ]
+     ],
+     "values": [
+      "India"
+     ]
+    },
+    {
+     "name": "State",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 37,
+     "distinct_capped": false,
+     "top": [
+      [
+       "All",
+       13500
+      ],
+      [
+       "Maharastra",
+       13500
+      ],
+      [
+       "Madhya Pradesh",
+       13498
+      ],
+      [
+       "Rajasthan",
+       13498
+      ],
+      [
+       "Odisha",
+       13494
+      ],
+      [
+       "Gujarat",
+       13489
+      ],
+      [
+       "Karnataka",
+       13488
+      ],
+      [
+       "West Bengal",
+       13487
+      ],
+      [
+       "Andhra Pradesh",
+       13478
+      ],
+      [
+       "Uttar Pradesh",
+       13450
+      ],
+      [
+       "Assam",
+       13424
+      ],
+      [
+       "Jammu & Kashmir",
+       13409
+      ]
+     ],
+     "values": [
+      "All",
+      "Andaman & N. Island",
+      "Andhra Pradesh",
+      "Arunachal Pradesh",
+      "Assam",
+      "Bihar",
+      "Chandigarh",
+      "Chhattisgarh",
+      "D&D",
+      "D&N",
+      "Delhi",
+      "Goa",
+      "Gujarat",
+      "Haryana",
+      "Himachal Pradesh",
+      "Jammu & Kashmir",
+      "Jharkhand",
+      "Karnataka",
+      "Kerala",
+      "Lakshadweep",
+      "Madhya Pradesh",
+      "Maharastra",
+      "Manipur",
+      "Meghalaya",
+      "Mizoram",
+      "Nagaland",
+      "Odisha",
+      "Pondicherry",
+      "Punjab",
+      "Rajasthan",
+      "Sikkim",
+      "Tamilnadu",
+      "Telangana",
+      "Tripura",
+      "Uttar Pradesh",
+      "Uttarakhand",
+      "West Bengal"
+     ]
+    },
+    {
+     "name": "State_Code",
+     "dtype": "integer",
+     "role": "dimension",
+     "nulls": 13500,
+     "null_pct": 2.93,
+     "distinct": 35,
+     "distinct_capped": false,
+     "min": 1.0,
+     "max": 36.0,
+     "mean": 18.093293293740945,
+     "top": [
+      [
+       "25",
+       22991
+      ],
+      [
+       "27",
+       13500
+      ],
+      [
+       "23",
+       13498
+      ],
+      [
+       "8",
+       13498
+      ],
+      [
+       "21",
+       13494
+      ],
+      [
+       "24",
+       13489
+      ],
+      [
+       "29",
+       13488
+      ],
+      [
+       "19",
+       13487
+      ],
+      [
+       "28",
+       13478
+      ],
+      [
+       "9",
+       13450
+      ],
+      [
+       "18",
+       13424
+      ],
+      [
+       "1",
+       13409
+      ]
+     ],
+     "values": [
+      "1",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "2",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "27",
+      "28",
+      "29",
+      "3",
+      "30",
+      "31",
+      "32",
+      "33",
+      "34",
+      "35",
+      "36",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9"
+     ]
+    },
+    {
+     "name": "Age_Group",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 5,
+     "distinct_capped": false,
+     "top": [
+      [
+       "All Ages",
+       93796
+      ],
+      [
+       "15 Plus",
+       93192
+      ],
+      [
+       "15 to 64",
+       92981
+      ],
+      [
+       "15 to 59",
+       92832
+      ],
+      [
+       "15 to 29",
+       87923
+      ]
+     ],
+     "values": [
+      "15 Plus",
+      "15 to 29",
+      "15 to 59",
+      "15 to 64",
+      "All Ages"
+     ]
+    },
+    {
+     "name": "Year",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 10,
+     "distinct_capped": false,
+     "top": [
+      [
+       "2019-20",
+       47109
+      ],
+      [
+       "2017-18",
+       47008
+      ],
+      [
+       "2020-21",
+       46898
+      ],
+      [
+       "2018-19",
+       46684
+      ],
+      [
+       "2022-23",
+       46411
+      ],
+      [
+       "2021-22",
+       46350
+      ],
+      [
+       "2023-24",
+       46240
+      ],
+      [
+       "2011-12",
+       45949
+      ],
+      [
+       "2004-05",
+       45421
+      ],
+      [
+       "1999-00",
+       42654
+      ]
+     ],
+     "values": [
+      "1999-00",
+      "2004-05",
+      "2011-12",
+      "2017-18",
+      "2018-19",
+      "2019-20",
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24"
+     ]
+    },
+    {
+     "name": "sector",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 3,
+     "distinct_capped": false,
+     "top": [
+      [
+       "Total",
+       157398
+      ],
+      [
+       "Urban",
+       154521
+      ],
+      [
+       "Rural",
+       148805
+      ]
+     ],
+     "values": [
+      "Rural",
+      "Total",
+      "Urban"
+     ]
+    },
+    {
+     "name": "sex",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 3,
+     "distinct_capped": false,
+     "top": [
+      [
+       "Persons",
+       155559
+      ],
+      [
+       "Male",
+       152802
+      ],
+      [
+       "Female",
+       152363
+      ]
+     ],
+     "values": [
+      "Female",
+      "Male",
+      "Persons"
+     ]
+    },
+    {
+     "name": "social_group",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 5,
+     "distinct_capped": false,
+     "top": [
+      [
+       "All",
+       97888
+      ],
+      [
+       "General",
+       92807
+      ],
+      [
+       "OBC",
+       91507
+      ],
+      [
+       "ST",
+       90740
+      ],
+      [
+       "SC",
+       87782
+      ]
+     ],
+     "values": [
+      "All",
+      "General",
+      "OBC",
+      "SC",
+      "ST"
+     ]
+    },
+    {
+     "name": "general_education_level",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 6,
+     "distinct_capped": false,
+     "top": [
+      [
+       "All",
+       79832
+      ],
+      [
+       "Secondary/Higher Secondary",
+       78367
+      ],
+      [
+       "Middle",
+       77772
+      ],
+      [
+       "Literate up to Primary",
+       76681
+      ],
+      [
+       "Graduate and Above",
+       74811
+      ],
+      [
+       "Not Literate",
+       73261
+      ]
+     ],
+     "values": [
+      "All",
+      "Graduate and Above",
+      "Literate up to Primary",
+      "Middle",
+      "Not Literate",
+      "Secondary/Higher Secondary"
+     ]
+    },
+    {
+     "name": "Casual Worker",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": null,
+     "distinct_capped": true,
+     "min": 0.0,
+     "max": 125794833.5,
+     "mean": 309414.5746723553,
+     "sample": [
+      "121152329.9",
+      "384164.1251",
+      "28835695.65",
+      "12281135.06",
+      "73954341.23"
+     ]
+    },
+    {
+     "name": "Non Worker",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": null,
+     "distinct_capped": true,
+     "min": 0.0,
+     "max": 679694086.6,
+     "mean": 1190830.7205404465,
+     "sample": [
+      "544894260.3",
+      "8828682.197",
+      "192231388.8",
+      "52488101.65",
+      "248952637.7"
+     ]
+    },
+    {
+     "name": "Regular Worker",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": null,
+     "distinct_capped": true,
+     "min": 0.0,
+     "max": 114331246.9,
+     "mean": 257390.5812258571,
+     "sample": [
+      "50946082.53",
+      "11268222.01",
+      "8878914.477",
+      "8306688.906",
+      "6599860.703"
+     ]
+    },
+    {
+     "name": "Self Employed",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": null,
+     "distinct_capped": true,
+     "min": 0.0,
+     "max": 307195943.4,
+     "mean": 660722.7738465411,
+     "sample": [
+      "191244815.3",
+      "7560074.352",
+      "46532875.31",
+      "28469579.39",
+      "83402737.21"
+     ]
+    },
+    {
+     "name": "Unemployed",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": null,
+     "distinct_capped": true,
+     "min": 0.0,
+     "max": 24092011.67,
+     "mean": 56355.739567689,
+     "sample": [
+      "8370001.963",
+      "1915023.095",
+      "1096831.42",
+      "1772746.044",
+      "432118.8387"
+     ]
+    },
+    {
+     "name": "Total Population",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": null,
+     "distinct_capped": true,
+     "min": 2.460000038,
+     "max": 1204324355.0,
+     "mean": 2474714.3898285064,
+     "sample": [
+      "916607490",
+      "29956165.78",
+      "277575705.7",
+      "103318251.1",
+      "413341695.7"
+     ]
+    },
+    {
+     "name": "Labour Force",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": null,
+     "distinct_capped": true,
+     "min": 0.0,
+     "max": 543041355.1,
+     "mean": 1283883.6692993357,
+     "sample": [
+      "371713229.7",
+      "21127483.58",
+      "85344316.86",
+      "50830149.4",
+      "164389058"
+     ]
+    },
+    {
+     "name": "Work Force",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": null,
+     "distinct_capped": true,
+     "min": 0.0,
+     "max": 525778332.9,
+     "mean": 1227527.929734115,
+     "sample": [
+      "363343227.7",
+      "19212460.49",
+      "84247485.44",
+      "49057403.36",
+      "163956939.1"
+     ]
+    },
+    {
+     "name": "Labour Force Participation Rate (LFPR)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 9999,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 100.0,
+     "mean": 53.90545567411322,
+     "sample": [
+      "40.55",
+      "70.53",
+      "30.75",
+      "49.2",
+      "39.77"
+     ]
+    },
+    {
+     "name": "Workforce Particpation Rate (WPR)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 9995,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 100.0,
+     "mean": 49.84241074916843,
+     "sample": [
+      "39.64",
+      "64.14",
+      "30.35",
+      "47.48",
+      "39.67"
+     ]
+    },
+    {
+     "name": "Unemployment Rate (UR)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 14682,
+     "null_pct": 3.19,
+     "distinct": 7650,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 100.0,
+     "mean": 7.780688814057929,
+     "sample": [
+      "2.25",
+      "9.06",
+      "1.29",
+      "3.49",
+      "0.26"
+     ]
+    },
+    {
+     "name": "Self Employed  (%)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 17052,
+     "null_pct": 3.7,
+     "distinct": 9985,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 100.0,
+     "mean": 46.04251359112178,
+     "sample": [
+      "52.63",
+      "39.35",
+      "55.23",
+      "58.03",
+      "50.87"
+     ]
+    },
+    {
+     "name": "Regular Worker (%)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 17052,
+     "null_pct": 3.7,
+     "distinct": 9938,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 100.0,
+     "mean": 35.270129126922775,
+     "sample": [
+      "14.02",
+      "58.65",
+      "10.54",
+      "16.93",
+      "4.03"
+     ]
+    },
+    {
+     "name": "Casual Workers  (%)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 17052,
+     "null_pct": 3.7,
+     "distinct": 9160,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 100.0,
+     "mean": 18.687354487098805,
+     "sample": [
+      "33.34",
+      "2",
+      "34.23",
+      "25.03",
+      "45.11"
+     ]
+    }
+   ],
+   "grain": {
+    "key": [
+     "geo_id",
+     "ISO_Alpha3_code",
+     "Country",
+     "State",
+     "State_Code",
+     "Age_Group",
+     "Year",
+     "sector",
+     "sex",
+     "social_group",
+     "general_education_level"
+    ],
+    "unique_combos": 460724,
+    "duplicate_rows": 0
+   }
+  },
+  {
+   "file": "PLFS_Education.csv",
+   "bytes": 3443075,
+   "rows": 13500,
+   "n_cols": 23,
+   "columns": [
+    {
+     "name": "geo_id",
+     "dtype": "integer",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "min": 356.0,
+     "max": 356.0,
+     "mean": 356.0,
+     "top": [
+      [
+       "356",
+       13500
+      ]
+     ],
+     "values": [
+      "356"
+     ]
+    },
+    {
+     "name": "ISO_Alpha3_code",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "top": [
+      [
+       "IND",
+       13500
+      ]
+     ],
+     "values": [
+      "IND"
+     ]
+    },
+    {
+     "name": "Country",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "top": [
+      [
+       "India",
+       13500
+      ]
+     ],
+     "values": [
+      "India"
+     ]
+    },
+    {
+     "name": "Age_Group",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 5,
+     "distinct_capped": false,
+     "top": [
+      [
+       "All Ages",
+       2700
+      ],
+      [
+       "15 Plus",
+       2700
+      ],
+      [
+       "15 to 64",
+       2700
+      ],
+      [
+       "15 to 59",
+       2700
+      ],
+      [
+       "15 to 29",
+       2700
+      ]
+     ],
+     "values": [
+      "15 Plus",
+      "15 to 29",
+      "15 to 59",
+      "15 to 64",
+      "All Ages"
+     ]
+    },
+    {
+     "name": "Year",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 10,
+     "distinct_capped": false,
+     "top": [
+      [
+       "1999-00",
+       1350
+      ],
+      [
+       "2004-05",
+       1350
+      ],
+      [
+       "2011-12",
+       1350
+      ],
+      [
+       "2017-18",
+       1350
+      ],
+      [
+       "2018-19",
+       1350
+      ],
+      [
+       "2019-20",
+       1350
+      ],
+      [
+       "2020-21",
+       1350
+      ],
+      [
+       "2021-22",
+       1350
+      ],
+      [
+       "2022-23",
+       1350
+      ],
+      [
+       "2023-24",
+       1350
+      ]
+     ],
+     "values": [
+      "1999-00",
+      "2004-05",
+      "2011-12",
+      "2017-18",
+      "2018-19",
+      "2019-20",
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24"
+     ]
+    },
+    {
+     "name": "sector",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 3,
+     "distinct_capped": false,
+     "top": [
+      [
+       "Total",
+       4500
+      ],
+      [
+       "Rural",
+       4500
+      ],
+      [
+       "Urban",
+       4500
+      ]
+     ],
+     "values": [
+      "Rural",
+      "Total",
+      "Urban"
+     ]
+    },
+    {
+     "name": "sex",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 3,
+     "distinct_capped": false,
+     "top": [
+      [
+       "Persons",
+       4500
+      ],
+      [
+       "Male",
+       4500
+      ],
+      [
+       "Female",
+       4500
+      ]
+     ],
+     "values": [
+      "Female",
+      "Male",
+      "Persons"
+     ]
+    },
+    {
+     "name": "social_group",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 5,
+     "distinct_capped": false,
+     "top": [
+      [
+       "All",
+       2700
+      ],
+      [
+       "General",
+       2700
+      ],
+      [
+       "OBC",
+       2700
+      ],
+      [
+       "SC",
+       2700
+      ],
+      [
+       "ST",
+       2700
+      ]
+     ],
+     "values": [
+      "All",
+      "General",
+      "OBC",
+      "SC",
+      "ST"
+     ]
+    },
+    {
+     "name": "general_education_level",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 6,
+     "distinct_capped": false,
+     "top": [
+      [
+       "All",
+       2250
+      ],
+      [
+       "Graduate and Above",
+       2250
+      ],
+      [
+       "Literate up to Primary",
+       2250
+      ],
+      [
+       "Middle",
+       2250
+      ],
+      [
+       "Not Literate",
+       2250
+      ],
+      [
+       "Secondary/Higher Secondary",
+       2250
+      ]
+     ],
+     "values": [
+      "All",
+      "Graduate and Above",
+      "Literate up to Primary",
+      "Middle",
+      "Not Literate",
+      "Secondary/Higher Secondary"
+     ]
+    },
+    {
+     "name": "Casual Workers",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 11113,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 125794833.4973121,
+     "mean": 5279804.462926589,
+     "sample": [
+      "121152329.8570518",
+      "384164.1251411438",
+      "28835695.64745903",
+      "12281135.05952454",
+      "73954341.23128176"
+     ]
+    },
+    {
+     "name": "Non Worker",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 13060,
+     "distinct_capped": false,
+     "min": 487.93875,
+     "max": 679694086.6,
+     "mean": 20320158.995670993,
+     "sample": [
+      "544894260.2927403",
+      "8828682.196602345",
+      "192231388.8326897",
+      "52488101.65097535",
+      "248952637.7450126"
+     ]
+    },
+    {
+     "name": "Regular Worker",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 11594,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 114331246.9433333,
+     "mean": 4392074.746029561,
+     "sample": [
+      "50946082.53303653",
+      "11268222.01132154",
+      "8878914.477",
+      "8306688.906081676",
+      "6599860.703132927"
+     ]
+    },
+    {
+     "name": "Self Employed",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 12443,
+     "distinct_capped": false,
+     "min": 37.57,
+     "max": 307195943.4341667,
+     "mean": 11274475.527913034,
+     "sample": [
+      "191244815.3472345",
+      "7560074.352111578",
+      "46532875.31246763",
+      "28469579.39472419",
+      "83402737.20928681"
+     ]
+    },
+    {
+     "name": "Unemployed",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 8312,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 24092011.66666667,
+     "mean": 961645.9909697353,
+     "sample": [
+      "8370001.962865353",
+      "1915023.095215797",
+      "1096831.419955254",
+      "1772746.044288158",
+      "432118.8387241364"
+     ]
+    },
+    {
+     "name": "Total Population",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 13065,
+     "distinct_capped": false,
+     "min": 38562.67625,
+     "max": 1204324355.0,
+     "mean": 42228159.72323848,
+     "sample": [
+      "916607489.9929285",
+      "29956165.78039241",
+      "277575705.6898185",
+      "103318251.0555939",
+      "413341695.7274382"
+     ]
+    },
+    {
+     "name": "Labour Force",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 12641,
+     "distinct_capped": false,
+     "min": 12162.37375,
+     "max": 543041355.1,
+     "mean": 21908000.727682777,
+     "sample": [
+      "371713229.7001883",
+      "21127483.58379006",
+      "85344316.86",
+      "50830149.40461856",
+      "164389057.9824256"
+     ]
+    },
+    {
+     "name": "Work Force",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 12599,
+     "distinct_capped": false,
+     "min": 12162.37375,
+     "max": 525778332.9,
+     "mean": 20946354.73679105,
+     "sample": [
+      "363343227.7373229",
+      "19212460.48857427",
+      "84247485.43717355",
+      "49057403.36",
+      "163956939.1437015"
+     ]
+    },
+    {
+     "name": "Labour Force Participation Rate (LFPR)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 6625,
+     "distinct_capped": false,
+     "min": 5.59,
+     "max": 99.44,
+     "mean": 53.940507407407424,
+     "sample": [
+      "40.55",
+      "70.53",
+      "30.75",
+      "49.2",
+      "39.77"
+     ]
+    },
+    {
+     "name": "Workforce Particpation Rate (WPR)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 6558,
+     "distinct_capped": false,
+     "min": 5.3,
+     "max": 98.28,
+     "mean": 50.37889851851857,
+     "sample": [
+      "39.64",
+      "64.14",
+      "30.35",
+      "47.48",
+      "39.67"
+     ]
+    },
+    {
+     "name": "Unemployment Rate (UR)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 2440,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 59.61,
+     "mean": 6.830359259259214,
+     "sample": [
+      "2.25",
+      "9.06",
+      "1.29",
+      "3.49",
+      "0.26"
+     ]
+    },
+    {
+     "name": "Self Employed  (%)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 12599,
+     "distinct_capped": false,
+     "min": 0.3089035148257962,
+     "max": 97.18104044376027,
+     "mean": 48.040606687424514,
+     "sample": [
+      "52.63475434458735",
+      "39.34984983629549",
+      "55.23354801",
+      "58.033196713680375",
+      "50.86868396353005"
+     ]
+    },
+    {
+     "name": "Regular Worker (%)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 12599,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 98.87352000605917,
+     "mean": 29.305928618121882,
+     "sample": [
+      "14.021475740802229",
+      "58.650593025410764",
+      "10.539085447088167",
+      "16.93258985818798",
+      "4.025362230840637"
+     ]
+    },
+    {
+     "name": "Casual Workers  (%)",
+     "dtype": "float",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 12580,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 76.57307320488927,
+     "mean": 22.65346469445692,
+     "sample": [
+      "33.34376991461039",
+      "1.9995571382937016",
+      "34.227366547293414",
+      "25.03421342813165",
+      "45.10595380562931"
+     ]
+    }
+   ],
+   "grain": {
+    "key": [
+     "geo_id",
+     "ISO_Alpha3_code",
+     "Country",
+     "Age_Group",
+     "Year",
+     "sector",
+     "sex",
+     "social_group",
+     "general_education_level"
+    ],
+    "unique_combos": 13500,
+    "duplicate_rows": 0
+   }
+  },
+  {
+   "file": "Teachersstatemanagfementtype.csv",
+   "bytes": 174036,
+   "rows": 2050,
+   "n_cols": 14,
+   "columns": [
+    {
+     "name": "geo_id",
+     "dtype": "integer",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "min": 356.0,
+     "max": 356.0,
+     "mean": 356.0,
+     "top": [
+      [
+       "356",
+       2050
+      ]
+     ],
+     "values": [
+      "356"
+     ]
+    },
+    {
+     "name": "ISO_Alpha3_code",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "top": [
+      [
+       "IND",
+       2050
+      ]
+     ],
+     "values": [
+      "IND"
+     ]
+    },
+    {
+     "name": "Country",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "top": [
+      [
+       "India",
+       2050
+      ]
+     ],
+     "values": [
+      "India"
+     ]
+    },
+    {
+     "name": "State",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 37,
+     "distinct_capped": false,
+     "top": [
+      [
+       "All India",
+       72
+      ],
+      [
+       "UTTAR PRADESH",
+       70
+      ],
+      [
+       "WEST BENGAL",
+       70
+      ],
+      [
+       "JHARKHAND",
+       68
+      ],
+      [
+       "ANDHRA PRADESH",
+       66
+      ],
+      [
+       "BIHAR",
+       66
+      ],
+      [
+       "MADHYA PRADESH",
+       66
+      ],
+      [
+       "MAHARASHTRA",
+       66
+      ],
+      [
+       "UTTARAKHAND",
+       66
+      ],
+      [
+       "CHHATTISGARH",
+       65
+      ],
+      [
+       "KARNATAKA",
+       65
+      ],
+      [
+       "ODISHA",
+       65
+      ]
+     ],
+     "values": [
+      "ANDAMAN & NICOBAR ISLANDS",
+      "ANDHRA PRADESH",
+      "ARUNACHAL PRADESH",
+      "ASSAM",
+      "All India",
+      "BIHAR",
+      "CHANDIGARH",
+      "CHHATTISGARH",
+      "DADRA & NAGAR HAVELI AND DAMAN & DIU",
+      "DELHI",
+      "GOA",
+      "GUJARAT",
+      "HARYANA",
+      "HIMACHAL PRADESH",
+      "JAMMU & KASHMIR",
+      "JHARKHAND",
+      "KARNATAKA",
+      "KERALA",
+      "LADAKH",
+      "LAKSHADWEEP",
+      "MADHYA PRADESH",
+      "MAHARASHTRA",
+      "MANIPUR",
+      "MEGHALAYA",
+      "MIZORAM",
+      "NAGALAND",
+      "ODISHA",
+      "PUDUCHERRY",
+      "PUNJAB",
+      "RAJASTHAN",
+      "SIKKIM",
+      "TAMIL NADU",
+      "TELANGANA",
+      "TRIPURA",
+      "UTTAR PRADESH",
+      "UTTARAKHAND",
+      "WEST BENGAL"
+     ]
+    },
+    {
+     "name": "State_Code",
+     "dtype": "integer",
+     "role": "dimension",
+     "nulls": 72,
+     "null_pct": 3.51,
+     "distinct": 36,
+     "distinct_capped": false,
+     "min": 1.0,
+     "max": 37.0,
+     "mean": 18.716885743174924,
+     "top": [
+      [
+       "9",
+       70
+      ],
+      [
+       "19",
+       70
+      ],
+      [
+       "20",
+       68
+      ],
+      [
+       "28",
+       66
+      ],
+      [
+       "10",
+       66
+      ],
+      [
+       "23",
+       66
+      ],
+      [
+       "27",
+       66
+      ],
+      [
+       "5",
+       66
+      ],
+      [
+       "22",
+       65
+      ],
+      [
+       "29",
+       65
+      ],
+      [
+       "21",
+       65
+      ],
+      [
+       "3",
+       65
+      ]
+     ],
+     "values": [
+      "1",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "2",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "27",
+      "28",
+      "29",
+      "3",
+      "30",
+      "31",
+      "32",
+      "33",
+      "34",
+      "35",
+      "36",
+      "37",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9"
+     ]
+    },
+    {
+     "name": "Year",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "top": [
+      [
+       "2024-25",
+       2050
+      ]
+     ],
+     "values": [
+      "2024-25"
+     ]
+    },
+    {
+     "name": "sector",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 3,
+     "distinct_capped": false,
+     "top": [
+      [
+       "Total",
+       719
+      ],
+      [
+       "Urban",
+       674
+      ],
+      [
+       "Rural",
+       657
+      ]
+     ],
+     "values": [
+      "Rural",
+      "Total",
+      "Urban"
+     ]
+    },
+    {
+     "name": "management_label",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 6,
+     "distinct_capped": false,
+     "top": [
+      [
+       "All Management",
+       416
+      ],
+      [
+       "State Government",
+       399
+      ],
+      [
+       "Private Unaided",
+       389
+      ],
+      [
+       "Govt. Aided",
+       335
+      ],
+      [
+       "Others",
+       275
+      ],
+      [
+       "Central Government",
+       236
+      ]
+     ],
+     "values": [
+      "All Management",
+      "Central Government",
+      "Govt. Aided",
+      "Others",
+      "Private Unaided",
+      "State Government"
+     ]
+    },
+    {
+     "name": "school_type_label",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 4,
+     "distinct_capped": false,
+     "top": [
+      [
+       "All Types",
+       604
+      ],
+      [
+       "Co-Ed",
+       602
+      ],
+      [
+       "Girls",
+       429
+      ],
+      [
+       "Boys",
+       415
+      ]
+     ],
+     "values": [
+      "All Types",
+      "Boys",
+      "Co-Ed",
+      "Girls"
+     ]
+    },
+    {
+     "name": "Higher Secondary School",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1263,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 3257185.0,
+     "mean": 25421.93170731707,
+     "sample": [
+      "3257185",
+      "84937",
+      "2953332",
+      "218916",
+      "65359"
+     ]
+    },
+    {
+     "name": "Primary School",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 918,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 2368195.0,
+     "mean": 18483.473170731708,
+     "sample": [
+      "2368195",
+      "15542",
+      "2330891",
+      "21762",
+      "200"
+     ]
+    },
+    {
+     "name": "Secondary School",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1058,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 1604358.0,
+     "mean": 12521.818536585366,
+     "sample": [
+      "1604358",
+      "18734",
+      "1529809",
+      "55815",
+      "4560"
+     ]
+    },
+    {
+     "name": "Upper primary School",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1015,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 2892682.0,
+     "mean": 22577.030243902438,
+     "sample": [
+      "2892682",
+      "18536",
+      "2829914",
+      "44232",
+      "244"
+     ]
+    },
+    {
+     "name": "Total_Teachers",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1518,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 10122420.0,
+     "mean": 79004.25365853659,
+     "sample": [
+      "10122420",
+      "137749",
+      "9643946",
+      "340725",
+      "70363"
+     ]
+    }
+   ],
+   "grain": {
+    "key": [
+     "geo_id",
+     "ISO_Alpha3_code",
+     "Country",
+     "State",
+     "State_Code",
+     "Year",
+     "sector",
+     "management_label",
+     "school_type_label"
+    ],
+    "unique_combos": 2050,
+    "duplicate_rows": 0
+   }
+  },
+  {
+   "file": "schoolstatemanagfementtype.csv",
+   "bytes": 165490,
+   "rows": 2050,
+   "n_cols": 14,
+   "columns": [
+    {
+     "name": "geo_id",
+     "dtype": "integer",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "min": 356.0,
+     "max": 356.0,
+     "mean": 356.0,
+     "top": [
+      [
+       "356",
+       2050
+      ]
+     ],
+     "values": [
+      "356"
+     ]
+    },
+    {
+     "name": "ISO_Alpha3_code",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "top": [
+      [
+       "IND",
+       2050
+      ]
+     ],
+     "values": [
+      "IND"
+     ]
+    },
+    {
+     "name": "Country",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "top": [
+      [
+       "India",
+       2050
+      ]
+     ],
+     "values": [
+      "India"
+     ]
+    },
+    {
+     "name": "State",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 37,
+     "distinct_capped": false,
+     "top": [
+      [
+       "All India",
+       72
+      ],
+      [
+       "UTTAR PRADESH",
+       70
+      ],
+      [
+       "WEST BENGAL",
+       70
+      ],
+      [
+       "JHARKHAND",
+       68
+      ],
+      [
+       "ANDHRA PRADESH",
+       66
+      ],
+      [
+       "BIHAR",
+       66
+      ],
+      [
+       "MADHYA PRADESH",
+       66
+      ],
+      [
+       "MAHARASHTRA",
+       66
+      ],
+      [
+       "UTTARAKHAND",
+       66
+      ],
+      [
+       "CHHATTISGARH",
+       65
+      ],
+      [
+       "KARNATAKA",
+       65
+      ],
+      [
+       "ODISHA",
+       65
+      ]
+     ],
+     "values": [
+      "ANDAMAN & NICOBAR ISLANDS",
+      "ANDHRA PRADESH",
+      "ARUNACHAL PRADESH",
+      "ASSAM",
+      "All India",
+      "BIHAR",
+      "CHANDIGARH",
+      "CHHATTISGARH",
+      "DADRA & NAGAR HAVELI AND DAMAN & DIU",
+      "DELHI",
+      "GOA",
+      "GUJARAT",
+      "HARYANA",
+      "HIMACHAL PRADESH",
+      "JAMMU & KASHMIR",
+      "JHARKHAND",
+      "KARNATAKA",
+      "KERALA",
+      "LADAKH",
+      "LAKSHADWEEP",
+      "MADHYA PRADESH",
+      "MAHARASHTRA",
+      "MANIPUR",
+      "MEGHALAYA",
+      "MIZORAM",
+      "NAGALAND",
+      "ODISHA",
+      "PUDUCHERRY",
+      "PUNJAB",
+      "RAJASTHAN",
+      "SIKKIM",
+      "TAMIL NADU",
+      "TELANGANA",
+      "TRIPURA",
+      "UTTAR PRADESH",
+      "UTTARAKHAND",
+      "WEST BENGAL"
+     ]
+    },
+    {
+     "name": "State_Code",
+     "dtype": "integer",
+     "role": "dimension",
+     "nulls": 72,
+     "null_pct": 3.51,
+     "distinct": 36,
+     "distinct_capped": false,
+     "min": 1.0,
+     "max": 37.0,
+     "mean": 18.716885743174924,
+     "top": [
+      [
+       "9",
+       70
+      ],
+      [
+       "19",
+       70
+      ],
+      [
+       "20",
+       68
+      ],
+      [
+       "28",
+       66
+      ],
+      [
+       "10",
+       66
+      ],
+      [
+       "23",
+       66
+      ],
+      [
+       "27",
+       66
+      ],
+      [
+       "5",
+       66
+      ],
+      [
+       "22",
+       65
+      ],
+      [
+       "29",
+       65
+      ],
+      [
+       "21",
+       65
+      ],
+      [
+       "3",
+       65
+      ]
+     ],
+     "values": [
+      "1",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "2",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "27",
+      "28",
+      "29",
+      "3",
+      "30",
+      "31",
+      "32",
+      "33",
+      "34",
+      "35",
+      "36",
+      "37",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9"
+     ]
+    },
+    {
+     "name": "Year",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1,
+     "distinct_capped": false,
+     "top": [
+      [
+       "2024-25",
+       2050
+      ]
+     ],
+     "values": [
+      "2024-25"
+     ]
+    },
+    {
+     "name": "sector",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 3,
+     "distinct_capped": false,
+     "top": [
+      [
+       "Total",
+       719
+      ],
+      [
+       "Urban",
+       674
+      ],
+      [
+       "Rural",
+       657
+      ]
+     ],
+     "values": [
+      "Rural",
+      "Total",
+      "Urban"
+     ]
+    },
+    {
+     "name": "management_label",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 6,
+     "distinct_capped": false,
+     "top": [
+      [
+       "All Management",
+       416
+      ],
+      [
+       "State Government",
+       399
+      ],
+      [
+       "Private Unaided",
+       389
+      ],
+      [
+       "Govt. Aided",
+       335
+      ],
+      [
+       "Others",
+       275
+      ],
+      [
+       "Central Government",
+       236
+      ]
+     ],
+     "values": [
+      "All Management",
+      "Central Government",
+      "Govt. Aided",
+      "Others",
+      "Private Unaided",
+      "State Government"
+     ]
+    },
+    {
+     "name": "school_type_label",
+     "dtype": "string",
+     "role": "dimension",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 4,
+     "distinct_capped": false,
+     "top": [
+      [
+       "All Types",
+       604
+      ],
+      [
+       "Co-Ed",
+       602
+      ],
+      [
+       "Girls",
+       429
+      ],
+      [
+       "Boys",
+       415
+      ]
+     ],
+     "values": [
+      "All Types",
+      "Boys",
+      "Co-Ed",
+      "Girls"
+     ]
+    },
+    {
+     "name": "Higher Secondary School",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 695,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 164193.0,
+     "mean": 1281.5063414634146,
+     "sample": [
+      "164193",
+      "3130",
+      "150396",
+      "10667",
+      "1839"
+     ]
+    },
+    {
+     "name": "Primary School",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 722,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 730518.0,
+     "mean": 5701.603902439025,
+     "sample": [
+      "730518",
+      "3254",
+      "723196",
+      "4068",
+      "28"
+     ]
+    },
+    {
+     "name": "Secondary School",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 663,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 142749.0,
+     "mean": 1114.138536585366,
+     "sample": [
+      "142749",
+      "1626",
+      "135895",
+      "5228",
+      "262"
+     ]
+    },
+    {
+     "name": "Upper primary School",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 750,
+     "distinct_capped": false,
+     "min": 0.0,
+     "max": 434013.0,
+     "mean": 3387.418536585366,
+     "sample": [
+      "434013",
+      "2819",
+      "424164",
+      "7030",
+      "29"
+     ]
+    },
+    {
+     "name": "Total_Schools",
+     "dtype": "integer",
+     "role": "measure",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1031,
+     "distinct_capped": false,
+     "min": 1.0,
+     "max": 1471473.0,
+     "mean": 11484.66731707317,
+     "sample": [
+      "1471473",
+      "10829",
+      "1433651",
+      "26993",
+      "2158"
+     ]
+    }
+   ],
+   "grain": {
+    "key": [
+     "geo_id",
+     "ISO_Alpha3_code",
+     "Country",
+     "State",
+     "State_Code",
+     "Year",
+     "sector",
+     "management_label",
+     "school_type_label"
+    ],
+    "unique_combos": 2050,
+    "duplicate_rows": 0
+   }
+  }
+ ],
+ "shared": [
+  {
+   "column": "geo_id",
+   "files": [
+    "EUS_PLFS_Labour_Market_Indicators.csv",
+    "Enrollmentstatemanagfementtype.csv",
+    "PLFSData_State.csv",
+    "PLFSData_State_Education.csv",
+    "PLFS_Education.csv",
+    "Teachersstatemanagfementtype.csv",
+    "schoolstatemanagfementtype.csv"
+   ],
+   "pairs": [
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "Enrollmentstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFSData_State.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "PLFSData_State.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFS_Education.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFS_Education.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Teachersstatemanagfementtype.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    }
+   ]
+  },
+  {
+   "column": "ISO_Alpha3_code",
+   "files": [
+    "EUS_PLFS_Labour_Market_Indicators.csv",
+    "Enrollmentstatemanagfementtype.csv",
+    "PLFSData_State.csv",
+    "PLFSData_State_Education.csv",
+    "PLFS_Education.csv",
+    "Teachersstatemanagfementtype.csv",
+    "schoolstatemanagfementtype.csv"
+   ],
+   "pairs": [
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "Enrollmentstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFSData_State.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "PLFSData_State.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFS_Education.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFS_Education.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Teachersstatemanagfementtype.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    }
+   ]
+  },
+  {
+   "column": "Country",
+   "files": [
+    "EUS_PLFS_Labour_Market_Indicators.csv",
+    "Enrollmentstatemanagfementtype.csv",
+    "PLFSData_State.csv",
+    "PLFSData_State_Education.csv",
+    "PLFS_Education.csv",
+    "Teachersstatemanagfementtype.csv",
+    "schoolstatemanagfementtype.csv"
+   ],
+   "pairs": [
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "Enrollmentstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFSData_State.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "PLFSData_State.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFS_Education.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFS_Education.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Teachersstatemanagfementtype.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    }
+   ]
+  },
+  {
+   "column": "Age_Group",
+   "files": [
+    "EUS_PLFS_Labour_Market_Indicators.csv",
+    "PLFSData_State.csv",
+    "PLFSData_State_Education.csv",
+    "PLFS_Education.csv"
+   ],
+   "pairs": [
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFSData_State.csv",
+     "a_n": 5,
+     "b_n": 5,
+     "common": 5,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 5,
+     "b_n": 5,
+     "common": 5,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 5,
+     "b_n": 5,
+     "common": 5,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 5,
+     "b_n": 5,
+     "common": 5,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 5,
+     "b_n": 5,
+     "common": 5,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 5,
+     "b_n": 5,
+     "common": 5,
+     "only_a": [],
+     "only_b": []
+    }
+   ]
+  },
+  {
+   "column": "Year",
+   "files": [
+    "EUS_PLFS_Labour_Market_Indicators.csv",
+    "Enrollmentstatemanagfementtype.csv",
+    "PLFSData_State.csv",
+    "PLFSData_State_Education.csv",
+    "PLFS_Education.csv",
+    "Teachersstatemanagfementtype.csv",
+    "schoolstatemanagfementtype.csv"
+   ],
+   "pairs": [
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "Enrollmentstatemanagfementtype.csv",
+     "a_n": 10,
+     "b_n": 1,
+     "common": 0,
+     "only_a": [
+      "1999-00",
+      "2004-05",
+      "2011-12",
+      "2017-18",
+      "2018-19",
+      "2019-20",
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24"
+     ],
+     "only_b": [
+      "2024-25"
+     ]
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFSData_State.csv",
+     "a_n": 10,
+     "b_n": 10,
+     "common": 10,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 10,
+     "b_n": 10,
+     "common": 10,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 10,
+     "b_n": 10,
+     "common": 10,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 10,
+     "b_n": 1,
+     "common": 0,
+     "only_a": [
+      "1999-00",
+      "2004-05",
+      "2011-12",
+      "2017-18",
+      "2018-19",
+      "2019-20",
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24"
+     ],
+     "only_b": [
+      "2024-25"
+     ]
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 10,
+     "b_n": 1,
+     "common": 0,
+     "only_a": [
+      "1999-00",
+      "2004-05",
+      "2011-12",
+      "2017-18",
+      "2018-19",
+      "2019-20",
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24"
+     ],
+     "only_b": [
+      "2024-25"
+     ]
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "PLFSData_State.csv",
+     "a_n": 1,
+     "b_n": 10,
+     "common": 0,
+     "only_a": [
+      "2024-25"
+     ],
+     "only_b": [
+      "1999-00",
+      "2004-05",
+      "2011-12",
+      "2017-18",
+      "2018-19",
+      "2019-20",
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24"
+     ]
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 1,
+     "b_n": 10,
+     "common": 0,
+     "only_a": [
+      "2024-25"
+     ],
+     "only_b": [
+      "1999-00",
+      "2004-05",
+      "2011-12",
+      "2017-18",
+      "2018-19",
+      "2019-20",
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24"
+     ]
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 1,
+     "b_n": 10,
+     "common": 0,
+     "only_a": [
+      "2024-25"
+     ],
+     "only_b": [
+      "1999-00",
+      "2004-05",
+      "2011-12",
+      "2017-18",
+      "2018-19",
+      "2019-20",
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24"
+     ]
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 10,
+     "b_n": 10,
+     "common": 10,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 10,
+     "b_n": 10,
+     "common": 10,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 10,
+     "b_n": 1,
+     "common": 0,
+     "only_a": [
+      "1999-00",
+      "2004-05",
+      "2011-12",
+      "2017-18",
+      "2018-19",
+      "2019-20",
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24"
+     ],
+     "only_b": [
+      "2024-25"
+     ]
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 10,
+     "b_n": 1,
+     "common": 0,
+     "only_a": [
+      "1999-00",
+      "2004-05",
+      "2011-12",
+      "2017-18",
+      "2018-19",
+      "2019-20",
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24"
+     ],
+     "only_b": [
+      "2024-25"
+     ]
+    },
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 10,
+     "b_n": 10,
+     "common": 10,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 10,
+     "b_n": 1,
+     "common": 0,
+     "only_a": [
+      "1999-00",
+      "2004-05",
+      "2011-12",
+      "2017-18",
+      "2018-19",
+      "2019-20",
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24"
+     ],
+     "only_b": [
+      "2024-25"
+     ]
+    },
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 10,
+     "b_n": 1,
+     "common": 0,
+     "only_a": [
+      "1999-00",
+      "2004-05",
+      "2011-12",
+      "2017-18",
+      "2018-19",
+      "2019-20",
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24"
+     ],
+     "only_b": [
+      "2024-25"
+     ]
+    },
+    {
+     "a": "PLFS_Education.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 10,
+     "b_n": 1,
+     "common": 0,
+     "only_a": [
+      "1999-00",
+      "2004-05",
+      "2011-12",
+      "2017-18",
+      "2018-19",
+      "2019-20",
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24"
+     ],
+     "only_b": [
+      "2024-25"
+     ]
+    },
+    {
+     "a": "PLFS_Education.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 10,
+     "b_n": 1,
+     "common": 0,
+     "only_a": [
+      "1999-00",
+      "2004-05",
+      "2011-12",
+      "2017-18",
+      "2018-19",
+      "2019-20",
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24"
+     ],
+     "only_b": [
+      "2024-25"
+     ]
+    },
+    {
+     "a": "Teachersstatemanagfementtype.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 1,
+     "b_n": 1,
+     "common": 1,
+     "only_a": [],
+     "only_b": []
+    }
+   ]
+  },
+  {
+   "column": "sector",
+   "files": [
+    "EUS_PLFS_Labour_Market_Indicators.csv",
+    "Enrollmentstatemanagfementtype.csv",
+    "PLFSData_State.csv",
+    "PLFSData_State_Education.csv",
+    "PLFS_Education.csv",
+    "Teachersstatemanagfementtype.csv",
+    "schoolstatemanagfementtype.csv"
+   ],
+   "pairs": [
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "Enrollmentstatemanagfementtype.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFSData_State.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "PLFSData_State.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFS_Education.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFS_Education.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Teachersstatemanagfementtype.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    }
+   ]
+  },
+  {
+   "column": "sex",
+   "files": [
+    "EUS_PLFS_Labour_Market_Indicators.csv",
+    "PLFSData_State.csv",
+    "PLFSData_State_Education.csv",
+    "PLFS_Education.csv"
+   ],
+   "pairs": [
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFSData_State.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 3,
+     "b_n": 3,
+     "common": 3,
+     "only_a": [],
+     "only_b": []
+    }
+   ]
+  },
+  {
+   "column": "social_group",
+   "files": [
+    "EUS_PLFS_Labour_Market_Indicators.csv",
+    "PLFSData_State.csv",
+    "PLFSData_State_Education.csv",
+    "PLFS_Education.csv"
+   ],
+   "pairs": [
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFSData_State.csv",
+     "a_n": 5,
+     "b_n": 5,
+     "common": 5,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 5,
+     "b_n": 5,
+     "common": 5,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "EUS_PLFS_Labour_Market_Indicators.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 5,
+     "b_n": 5,
+     "common": 5,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 5,
+     "b_n": 5,
+     "common": 5,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 5,
+     "b_n": 5,
+     "common": 5,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 5,
+     "b_n": 5,
+     "common": 5,
+     "only_a": [],
+     "only_b": []
+    }
+   ]
+  },
+  {
+   "column": "State",
+   "files": [
+    "Enrollmentstatemanagfementtype.csv",
+    "PLFSData_State.csv",
+    "PLFSData_State_Education.csv",
+    "Teachersstatemanagfementtype.csv",
+    "schoolstatemanagfementtype.csv"
+   ],
+   "pairs": [
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "PLFSData_State.csv",
+     "a_n": 37,
+     "b_n": 37,
+     "common": 0,
+     "only_a": [
+      "ANDAMAN & NICOBAR ISLANDS",
+      "ANDHRA PRADESH",
+      "ARUNACHAL PRADESH",
+      "ASSAM",
+      "All India",
+      "BIHAR",
+      "CHANDIGARH",
+      "CHHATTISGARH",
+      "DADRA & NAGAR HAVELI AND DAMAN & DIU",
+      "DELHI",
+      "GOA",
+      "GUJARAT",
+      "HARYANA",
+      "HIMACHAL PRADESH",
+      "JAMMU & KASHMIR",
+      "JHARKHAND",
+      "KARNATAKA",
+      "KERALA",
+      "LADAKH",
+      "LAKSHADWEEP",
+      "MADHYA PRADESH",
+      "MAHARASHTRA",
+      "MANIPUR",
+      "MEGHALAYA",
+      "MIZORAM",
+      "NAGALAND",
+      "ODISHA",
+      "PUDUCHERRY",
+      "PUNJAB",
+      "RAJASTHAN",
+      "SIKKIM",
+      "TAMIL NADU",
+      "TELANGANA",
+      "TRIPURA",
+      "UTTAR PRADESH",
+      "UTTARAKHAND",
+      "WEST BENGAL"
+     ],
+     "only_b": [
+      "All",
+      "Andaman & N. Island",
+      "Andhra Pradesh",
+      "Arunachal Pradesh",
+      "Assam",
+      "Bihar",
+      "Chandigarh",
+      "Chhattisgarh",
+      "D&D",
+      "D&N",
+      "Delhi",
+      "Goa",
+      "Gujarat",
+      "Haryana",
+      "Himachal Pradesh",
+      "Jammu & Kashmir",
+      "Jharkhand",
+      "Karnataka",
+      "Kerala",
+      "Lakshadweep",
+      "Madhya Pradesh",
+      "Maharahstra",
+      "Manipur",
+      "Meghalaya",
+      "Mizoram",
+      "Nagaland",
+      "Odisha",
+      "Pondicherry",
+      "Punjab",
+      "Rajasthan",
+      "Sikkim",
+      "Tamilnadu",
+      "Telangana",
+      "Tripura",
+      "Uttar Pradesh",
+      "Uttarakhand",
+      "West Bengal"
+     ]
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 37,
+     "b_n": 37,
+     "common": 0,
+     "only_a": [
+      "ANDAMAN & NICOBAR ISLANDS",
+      "ANDHRA PRADESH",
+      "ARUNACHAL PRADESH",
+      "ASSAM",
+      "All India",
+      "BIHAR",
+      "CHANDIGARH",
+      "CHHATTISGARH",
+      "DADRA & NAGAR HAVELI AND DAMAN & DIU",
+      "DELHI",
+      "GOA",
+      "GUJARAT",
+      "HARYANA",
+      "HIMACHAL PRADESH",
+      "JAMMU & KASHMIR",
+      "JHARKHAND",
+      "KARNATAKA",
+      "KERALA",
+      "LADAKH",
+      "LAKSHADWEEP",
+      "MADHYA PRADESH",
+      "MAHARASHTRA",
+      "MANIPUR",
+      "MEGHALAYA",
+      "MIZORAM",
+      "NAGALAND",
+      "ODISHA",
+      "PUDUCHERRY",
+      "PUNJAB",
+      "RAJASTHAN",
+      "SIKKIM",
+      "TAMIL NADU",
+      "TELANGANA",
+      "TRIPURA",
+      "UTTAR PRADESH",
+      "UTTARAKHAND",
+      "WEST BENGAL"
+     ],
+     "only_b": [
+      "All",
+      "Andaman & N. Island",
+      "Andhra Pradesh",
+      "Arunachal Pradesh",
+      "Assam",
+      "Bihar",
+      "Chandigarh",
+      "Chhattisgarh",
+      "D&D",
+      "D&N",
+      "Delhi",
+      "Goa",
+      "Gujarat",
+      "Haryana",
+      "Himachal Pradesh",
+      "Jammu & Kashmir",
+      "Jharkhand",
+      "Karnataka",
+      "Kerala",
+      "Lakshadweep",
+      "Madhya Pradesh",
+      "Maharastra",
+      "Manipur",
+      "Meghalaya",
+      "Mizoram",
+      "Nagaland",
+      "Odisha",
+      "Pondicherry",
+      "Punjab",
+      "Rajasthan",
+      "Sikkim",
+      "Tamilnadu",
+      "Telangana",
+      "Tripura",
+      "Uttar Pradesh",
+      "Uttarakhand",
+      "West Bengal"
+     ]
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 37,
+     "b_n": 37,
+     "common": 37,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 37,
+     "b_n": 37,
+     "common": 37,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 37,
+     "b_n": 37,
+     "common": 36,
+     "only_a": [
+      "Maharahstra"
+     ],
+     "only_b": [
+      "Maharastra"
+     ]
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 37,
+     "b_n": 37,
+     "common": 0,
+     "only_a": [
+      "All",
+      "Andaman & N. Island",
+      "Andhra Pradesh",
+      "Arunachal Pradesh",
+      "Assam",
+      "Bihar",
+      "Chandigarh",
+      "Chhattisgarh",
+      "D&D",
+      "D&N",
+      "Delhi",
+      "Goa",
+      "Gujarat",
+      "Haryana",
+      "Himachal Pradesh",
+      "Jammu & Kashmir",
+      "Jharkhand",
+      "Karnataka",
+      "Kerala",
+      "Lakshadweep",
+      "Madhya Pradesh",
+      "Maharahstra",
+      "Manipur",
+      "Meghalaya",
+      "Mizoram",
+      "Nagaland",
+      "Odisha",
+      "Pondicherry",
+      "Punjab",
+      "Rajasthan",
+      "Sikkim",
+      "Tamilnadu",
+      "Telangana",
+      "Tripura",
+      "Uttar Pradesh",
+      "Uttarakhand",
+      "West Bengal"
+     ],
+     "only_b": [
+      "ANDAMAN & NICOBAR ISLANDS",
+      "ANDHRA PRADESH",
+      "ARUNACHAL PRADESH",
+      "ASSAM",
+      "All India",
+      "BIHAR",
+      "CHANDIGARH",
+      "CHHATTISGARH",
+      "DADRA & NAGAR HAVELI AND DAMAN & DIU",
+      "DELHI",
+      "GOA",
+      "GUJARAT",
+      "HARYANA",
+      "HIMACHAL PRADESH",
+      "JAMMU & KASHMIR",
+      "JHARKHAND",
+      "KARNATAKA",
+      "KERALA",
+      "LADAKH",
+      "LAKSHADWEEP",
+      "MADHYA PRADESH",
+      "MAHARASHTRA",
+      "MANIPUR",
+      "MEGHALAYA",
+      "MIZORAM",
+      "NAGALAND",
+      "ODISHA",
+      "PUDUCHERRY",
+      "PUNJAB",
+      "RAJASTHAN",
+      "SIKKIM",
+      "TAMIL NADU",
+      "TELANGANA",
+      "TRIPURA",
+      "UTTAR PRADESH",
+      "UTTARAKHAND",
+      "WEST BENGAL"
+     ]
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 37,
+     "b_n": 37,
+     "common": 0,
+     "only_a": [
+      "All",
+      "Andaman & N. Island",
+      "Andhra Pradesh",
+      "Arunachal Pradesh",
+      "Assam",
+      "Bihar",
+      "Chandigarh",
+      "Chhattisgarh",
+      "D&D",
+      "D&N",
+      "Delhi",
+      "Goa",
+      "Gujarat",
+      "Haryana",
+      "Himachal Pradesh",
+      "Jammu & Kashmir",
+      "Jharkhand",
+      "Karnataka",
+      "Kerala",
+      "Lakshadweep",
+      "Madhya Pradesh",
+      "Maharahstra",
+      "Manipur",
+      "Meghalaya",
+      "Mizoram",
+      "Nagaland",
+      "Odisha",
+      "Pondicherry",
+      "Punjab",
+      "Rajasthan",
+      "Sikkim",
+      "Tamilnadu",
+      "Telangana",
+      "Tripura",
+      "Uttar Pradesh",
+      "Uttarakhand",
+      "West Bengal"
+     ],
+     "only_b": [
+      "ANDAMAN & NICOBAR ISLANDS",
+      "ANDHRA PRADESH",
+      "ARUNACHAL PRADESH",
+      "ASSAM",
+      "All India",
+      "BIHAR",
+      "CHANDIGARH",
+      "CHHATTISGARH",
+      "DADRA & NAGAR HAVELI AND DAMAN & DIU",
+      "DELHI",
+      "GOA",
+      "GUJARAT",
+      "HARYANA",
+      "HIMACHAL PRADESH",
+      "JAMMU & KASHMIR",
+      "JHARKHAND",
+      "KARNATAKA",
+      "KERALA",
+      "LADAKH",
+      "LAKSHADWEEP",
+      "MADHYA PRADESH",
+      "MAHARASHTRA",
+      "MANIPUR",
+      "MEGHALAYA",
+      "MIZORAM",
+      "NAGALAND",
+      "ODISHA",
+      "PUDUCHERRY",
+      "PUNJAB",
+      "RAJASTHAN",
+      "SIKKIM",
+      "TAMIL NADU",
+      "TELANGANA",
+      "TRIPURA",
+      "UTTAR PRADESH",
+      "UTTARAKHAND",
+      "WEST BENGAL"
+     ]
+    },
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 37,
+     "b_n": 37,
+     "common": 0,
+     "only_a": [
+      "All",
+      "Andaman & N. Island",
+      "Andhra Pradesh",
+      "Arunachal Pradesh",
+      "Assam",
+      "Bihar",
+      "Chandigarh",
+      "Chhattisgarh",
+      "D&D",
+      "D&N",
+      "Delhi",
+      "Goa",
+      "Gujarat",
+      "Haryana",
+      "Himachal Pradesh",
+      "Jammu & Kashmir",
+      "Jharkhand",
+      "Karnataka",
+      "Kerala",
+      "Lakshadweep",
+      "Madhya Pradesh",
+      "Maharastra",
+      "Manipur",
+      "Meghalaya",
+      "Mizoram",
+      "Nagaland",
+      "Odisha",
+      "Pondicherry",
+      "Punjab",
+      "Rajasthan",
+      "Sikkim",
+      "Tamilnadu",
+      "Telangana",
+      "Tripura",
+      "Uttar Pradesh",
+      "Uttarakhand",
+      "West Bengal"
+     ],
+     "only_b": [
+      "ANDAMAN & NICOBAR ISLANDS",
+      "ANDHRA PRADESH",
+      "ARUNACHAL PRADESH",
+      "ASSAM",
+      "All India",
+      "BIHAR",
+      "CHANDIGARH",
+      "CHHATTISGARH",
+      "DADRA & NAGAR HAVELI AND DAMAN & DIU",
+      "DELHI",
+      "GOA",
+      "GUJARAT",
+      "HARYANA",
+      "HIMACHAL PRADESH",
+      "JAMMU & KASHMIR",
+      "JHARKHAND",
+      "KARNATAKA",
+      "KERALA",
+      "LADAKH",
+      "LAKSHADWEEP",
+      "MADHYA PRADESH",
+      "MAHARASHTRA",
+      "MANIPUR",
+      "MEGHALAYA",
+      "MIZORAM",
+      "NAGALAND",
+      "ODISHA",
+      "PUDUCHERRY",
+      "PUNJAB",
+      "RAJASTHAN",
+      "SIKKIM",
+      "TAMIL NADU",
+      "TELANGANA",
+      "TRIPURA",
+      "UTTAR PRADESH",
+      "UTTARAKHAND",
+      "WEST BENGAL"
+     ]
+    },
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 37,
+     "b_n": 37,
+     "common": 0,
+     "only_a": [
+      "All",
+      "Andaman & N. Island",
+      "Andhra Pradesh",
+      "Arunachal Pradesh",
+      "Assam",
+      "Bihar",
+      "Chandigarh",
+      "Chhattisgarh",
+      "D&D",
+      "D&N",
+      "Delhi",
+      "Goa",
+      "Gujarat",
+      "Haryana",
+      "Himachal Pradesh",
+      "Jammu & Kashmir",
+      "Jharkhand",
+      "Karnataka",
+      "Kerala",
+      "Lakshadweep",
+      "Madhya Pradesh",
+      "Maharastra",
+      "Manipur",
+      "Meghalaya",
+      "Mizoram",
+      "Nagaland",
+      "Odisha",
+      "Pondicherry",
+      "Punjab",
+      "Rajasthan",
+      "Sikkim",
+      "Tamilnadu",
+      "Telangana",
+      "Tripura",
+      "Uttar Pradesh",
+      "Uttarakhand",
+      "West Bengal"
+     ],
+     "only_b": [
+      "ANDAMAN & NICOBAR ISLANDS",
+      "ANDHRA PRADESH",
+      "ARUNACHAL PRADESH",
+      "ASSAM",
+      "All India",
+      "BIHAR",
+      "CHANDIGARH",
+      "CHHATTISGARH",
+      "DADRA & NAGAR HAVELI AND DAMAN & DIU",
+      "DELHI",
+      "GOA",
+      "GUJARAT",
+      "HARYANA",
+      "HIMACHAL PRADESH",
+      "JAMMU & KASHMIR",
+      "JHARKHAND",
+      "KARNATAKA",
+      "KERALA",
+      "LADAKH",
+      "LAKSHADWEEP",
+      "MADHYA PRADESH",
+      "MAHARASHTRA",
+      "MANIPUR",
+      "MEGHALAYA",
+      "MIZORAM",
+      "NAGALAND",
+      "ODISHA",
+      "PUDUCHERRY",
+      "PUNJAB",
+      "RAJASTHAN",
+      "SIKKIM",
+      "TAMIL NADU",
+      "TELANGANA",
+      "TRIPURA",
+      "UTTAR PRADESH",
+      "UTTARAKHAND",
+      "WEST BENGAL"
+     ]
+    },
+    {
+     "a": "Teachersstatemanagfementtype.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 37,
+     "b_n": 37,
+     "common": 37,
+     "only_a": [],
+     "only_b": []
+    }
+   ]
+  },
+  {
+   "column": "State_Code",
+   "files": [
+    "Enrollmentstatemanagfementtype.csv",
+    "PLFSData_State.csv",
+    "PLFSData_State_Education.csv",
+    "Teachersstatemanagfementtype.csv",
+    "schoolstatemanagfementtype.csv"
+   ],
+   "pairs": [
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "PLFSData_State.csv",
+     "a_n": 36,
+     "b_n": 35,
+     "common": 35,
+     "only_a": [
+      "37"
+     ],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 36,
+     "b_n": 35,
+     "common": 35,
+     "only_a": [
+      "37"
+     ],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 36,
+     "b_n": 36,
+     "common": 36,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 36,
+     "b_n": 36,
+     "common": 36,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "PLFSData_State_Education.csv",
+     "a_n": 35,
+     "b_n": 35,
+     "common": 35,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 35,
+     "b_n": 36,
+     "common": 35,
+     "only_a": [],
+     "only_b": [
+      "37"
+     ]
+    },
+    {
+     "a": "PLFSData_State.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 35,
+     "b_n": 36,
+     "common": 35,
+     "only_a": [],
+     "only_b": [
+      "37"
+     ]
+    },
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 35,
+     "b_n": 36,
+     "common": 35,
+     "only_a": [],
+     "only_b": [
+      "37"
+     ]
+    },
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 35,
+     "b_n": 36,
+     "common": 35,
+     "only_a": [],
+     "only_b": [
+      "37"
+     ]
+    },
+    {
+     "a": "Teachersstatemanagfementtype.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 36,
+     "b_n": 36,
+     "common": 36,
+     "only_a": [],
+     "only_b": []
+    }
+   ]
+  },
+  {
+   "column": "management_label",
+   "files": [
+    "Enrollmentstatemanagfementtype.csv",
+    "Teachersstatemanagfementtype.csv",
+    "schoolstatemanagfementtype.csv"
+   ],
+   "pairs": [
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 6,
+     "b_n": 6,
+     "common": 6,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 6,
+     "b_n": 6,
+     "common": 6,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Teachersstatemanagfementtype.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 6,
+     "b_n": 6,
+     "common": 6,
+     "only_a": [],
+     "only_b": []
+    }
+   ]
+  },
+  {
+   "column": "school_type_label",
+   "files": [
+    "Enrollmentstatemanagfementtype.csv",
+    "Teachersstatemanagfementtype.csv",
+    "schoolstatemanagfementtype.csv"
+   ],
+   "pairs": [
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "Teachersstatemanagfementtype.csv",
+     "a_n": 4,
+     "b_n": 4,
+     "common": 4,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Enrollmentstatemanagfementtype.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 4,
+     "b_n": 4,
+     "common": 4,
+     "only_a": [],
+     "only_b": []
+    },
+    {
+     "a": "Teachersstatemanagfementtype.csv",
+     "b": "schoolstatemanagfementtype.csv",
+     "a_n": 4,
+     "b_n": 4,
+     "common": 4,
+     "only_a": [],
+     "only_b": []
+    }
+   ]
+  },
+  {
+   "column": "general_education_level",
+   "files": [
+    "PLFSData_State_Education.csv",
+    "PLFS_Education.csv"
+   ],
+   "pairs": [
+    {
+     "a": "PLFSData_State_Education.csv",
+     "b": "PLFS_Education.csv",
+     "a_n": 6,
+     "b_n": 6,
+     "common": 6,
+     "only_a": [],
+     "only_b": []
+    }
+   ]
+  }
+ ]
+}
