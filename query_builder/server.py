@@ -5,14 +5,14 @@ Usage (from RAI/):  .venv/bin/python query_builder/server.py [--port 8765] [--no
 Then open the address it prints (http://127.0.0.1:8765, or the next free port).
 
 Endpoints:
-  GET  /api/model   semantic model + available values for every category
+  GET  /api/model   semantic model + available values for every category + state lookup for the map
   POST /api/query   {spec} -> {sql, columns, rows, notes, sources, elapsed_ms, available}
                     (on a question that can't run yet: {error, kind, available})
 Everything else is served from ./static.
 """
 import argparse, json, os, sys, threading, time, webbrowser
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
-from compiler import Compiler, SpecError, discover_values, load_model
+from compiler import Compiler, SpecError, discover_values, load_model, map_lookup
 from model_check import check_model, open_db
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -32,9 +32,10 @@ class App:
             sys.exit("semantic_model.json has errors; fix them and start again.")
         self.values, self.latest = discover_values(self.con, self.model)
         self.compiler = Compiler(self.model, self.values, self.latest)
+        self.map_states = map_lookup(self.con, self.model)
 
     def model_payload(self):
-        return dict(model=self.model, values=self.values, latest_year=self.latest)
+        return dict(model=self.model, values=self.values, latest_year=self.latest, map_states=self.map_states)
 
     def query(self, spec):
         available = self.compiler.availability(spec)

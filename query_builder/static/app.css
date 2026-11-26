@@ -8,6 +8,7 @@
   --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
   --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
   --seq-lo: #84b9f3; --seq-hi: #0f4a96;
+  --div-neg: #d03b3c; --div-mid: #efefef; --div-pos: #1b64be;
   --sq-kw: #1d5c8a; --sq-str: #0d7566; --sq-num: #9a5d0b; --sq-cm: #7b8691;
   --shadow: 0 1px 2px rgba(22, 32, 42, .06), 0 4px 16px rgba(22, 32, 42, .06);
   --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
@@ -24,6 +25,7 @@
   --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
   --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263;
   --seq-lo: #1757ac; --seq-hi: #9dc8f7;
+  --div-neg: #eb6263; --div-mid: #383838; --div-pos: #519ced;
   --sq-kw: #74b3e2; --sq-str: #4fc4b1; --sq-num: #e2a957; --sq-cm: #7f8b97;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .25);
   color-scheme: dark; } }
@@ -36,6 +38,7 @@
   --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
   --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263;
   --seq-lo: #1757ac; --seq-hi: #9dc8f7;
+  --div-neg: #eb6263; --div-mid: #383838; --div-pos: #519ced;
   --sq-kw: #74b3e2; --sq-str: #4fc4b1; --sq-num: #e2a957; --sq-cm: #7f8b97;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .25);
   color-scheme: dark; }
@@ -231,3 +234,14 @@ pre#sql { font: 12.5px/1.55 var(--font-mono); background: var(--surface-2); bord
 .sq-id { color: var(--ink); font-weight: 500; }
 .sq-num { color: var(--sq-num); }
 .sq-cm { color: var(--sq-cm); font-style: italic; }
+
+/* Calculate control (change between years, share of total) */
+.calc { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-right: 14px; border-right: 1px solid var(--line); }
+.calc-opts { display: inline-flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.calc-opts .ctl select { font-variant-numeric: tabular-nums; }
+.calc-why { font-size: 12.5px; color: var(--warn); }
+#calcType option:disabled { color: var(--faint); }
+@media (max-width: 620px) { .calc { border-right: 0; padding-right: 0; } }
+
+/* chart footnote (map attribution, no-data key) */
+.chart-note { margin: 6px 0 0; font-size: 12px; color: var(--muted); max-width: 80ch; }

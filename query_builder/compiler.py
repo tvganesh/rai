@@ -7,7 +7,9 @@ Spec shape:
       "filters":    {"sex": ["Female"], "year": ["2023-24"]},
       "conditions": [{"measure": "unemployment_rate", "op": ">", "value": 10}],
       "sort":       {"field": "unemployment_rate", "dir": "desc"},   # optional
-      "top":        10                                                # optional
+      "top":        10,                                               # optional
+      "calc":       {"type": "change", "from": "2017-18", "to": "2023-24"}   # optional, or
+                    {"type": "share", "across": "management"}
     }
 
 Every rule comes from the model (semantic_model.json):
@@ -18,6 +20,9 @@ Every rule comes from the model (semantic_model.json):
   * a lookup dimension (e.g. region) is joined from its lookup table; its 'via' dimension (state) is then
     summed over its leaf rows instead of using the total row
   * sources combine only on the dimensions in rules.cross_source, each side keeping its own filters
+  * calculations (rules.calculations) wrap the question: 'change' compares two years side by side,
+    'share' gives each row as a % of the total across one category (counts only). Conditions and
+    sorting then apply to the calculated column.
 
 check() is the single place that decides whether fields can be combined; the UI asks the server
 (availability()) instead of repeating these rules in JavaScript.
@@ -63,6 +68,7 @@ class Compiler:
         self.formats = rules["formats"]
         self.cross = rules["cross_source"]
         self.cross_dims = self.cross["dimensions"]
+        self.calcs = rules.get("calculations", {})
 
     # ------------------------------------------------------------ helpers
     def source_label(self, s):
@@ -132,13 +138,50 @@ class Compiler:
         for c in conditions:
             if c.get("measure") not in show:
                 return "A condition uses a number that isn't in Show."
+        if spec.get("calc"):
+            return self._check_calc(spec["calc"], show, by, filters, sources)
+        return None
+
+    def share_dims(self, by):
+        """Categories in 'by' that a share can be taken across (their values add up to a total)."""
+        return [d for d in by if not self.dims[d].get("not_additive")]
+
+    def _check_calc(self, calc, show, by, filters, sources):
+        kind = calc.get("type")
+        if kind not in self.calcs:
+            return f"Unknown calculation: {kind}"
+        cfg = self.calcs[kind]
+        if kind == "change":
+            ydim = cfg["dimension"]
+            for src in sources:
+                years = self.values[ydim].get(src, [])
+                if len(years) < 2:
+                    return (f"{self.source_label(src)} data has only one year ({', '.join(years) or 'none'}), "
+                            f"so it can't show a change.")
+            if ydim in by or ydim in filters:
+                return (f"'{cfg['label']}' picks its own two years, so {self.dims[ydim]['label']} "
+                        f"can't also be in 'by' or 'for'.")
+        elif kind == "share":
+            for mid in show:
+                if not self.meas[mid].get("additive"):
+                    what = "a rate" if self.meas[mid]["unit"] == "%" else "a ratio"
+                    return (f"'{cfg['label']}' works with counts only, such as Population; "
+                            f"{self.meas[mid]['label']} is {what}.")
+            if by and not self.share_dims(by):
+                return self.dims[by[0]]["not_additive"]
+            across = calc.get("across")
+            if across in by and self.dims[across].get("not_additive"):
+                return self.dims[across]["not_additive"]
         return None
 
     def availability(self, spec):
-        """For every field and slot: None if it can be added now, else the reason it can't."""
+        """For every field and slot: None if it can be added now, else the reason it can't.
+        Also, for each calculation, None if it can be switched on now, else the reason."""
         show, by, filters, conditions = self._parts(spec)
-        base = dict(show=show, by=by, filters=filters, conditions=conditions)
-        out = {"show": {}, "by": {}, "for": {}}
+        base = dict(show=show, by=by, filters=filters, conditions=conditions, calc=spec.get("calc") or None)
+        out = {"show": {}, "by": {}, "for": {}, "calc": {}}
+        for kind in self.calcs:
+            out["calc"][kind] = self.check(dict(base, calc={"type": kind}))
         for mid in self.meas:
             cand = dict(base, show=show if mid in show else show + [mid])
             reason = self.check(cand)
@@ -193,8 +236,31 @@ class Compiler:
             sort = None
         top = spec.get("top")
         top = int(top) if top else None
+        calc = self._normalise_calc(spec["calc"], by, sources) if spec.get("calc") else None
         return dict(show=show, by=by, filters=filters, conditions=clean_conditions, sort=sort, top=top,
-                    sources=sources, cross=is_cross), notes
+                    sources=sources, cross=is_cross, calc=calc), notes
+
+    def _normalise_calc(self, calc, by, sources):
+        """Fill in defaults and check the parts check() leaves for when the question is complete."""
+        kind = calc["type"]
+        cfg = self.calcs[kind]
+        if kind == "change":
+            ydim = cfg["dimension"]
+            years = sorted(set.intersection(*(set(self.values[ydim].get(src, [])) for src in sources)))
+            a = calc.get("from") or (cfg.get("default_from") if cfg.get("default_from") in years else years[0])
+            b = calc.get("to") or years[-1]
+            for y in (a, b):
+                if y not in years:
+                    raise SpecError(f"Unknown {self.dims[ydim]['label'].lower()}: {y}")
+            if a == b:
+                raise SpecError("Pick two different years to compare.")
+            a, b = sorted((a, b))
+            return dict(type=kind, **{"from": a, "to": b})
+        ok = self.share_dims(by)
+        if not ok:
+            raise SpecError(f"'{cfg['label']}' needs a category in 'by' to share the total across, "
+                            f"such as School management or State.")
+        return dict(type=kind, across=calc.get("across") if calc.get("across") in ok else ok[0])
 
     # ------------------------------------------------------------ filters and WHERE clause for one source
     def source_filters(self, source, filters, notes=None, prefix=""):
@@ -267,6 +333,8 @@ class Compiler:
     # ------------------------------------------------------------ compile
     def compile(self, spec):
         s, notes = self.normalise(spec)
+        if s["calc"]:
+            return self._compile_calc(s, notes)
         columns = [dict(id=d, label=self.dims[d]["label"], kind="dim") for d in s["by"]] + \
                   [dict(id=m, label=self.measure_label(m), kind="measure", format=self.meas[m]["format"],
                         unit=self.meas[m]["unit"]) for m in s["show"]]
@@ -300,7 +368,7 @@ class Compiler:
             sql += f"\nLIMIT {s['top']}"
         return sql
 
-    def _single(self, s, notes, used_sources):
+    def _single(self, s, notes, used_sources, tail=True):
         source = s["sources"][0]
         filters = self.source_filters(source, s["filters"])
         used = list(s["by"]) + [d for d in filters if d not in s["by"]]
@@ -325,9 +393,10 @@ class Compiler:
         if s["conditions"]:
             sql += "\nHAVING " + "\n   AND ".join(
                 f"{self.meas[c['measure']]['sql']} {c['op']} {c['value']:g}" for c in s["conditions"])
-        return self._tail(sql, s, aliases)
+        return self._tail(sql, s, aliases) if tail else sql
 
-    def _cross(self, s, notes, used_sources):
+    def _cross(self, s, notes, used_sources, tail=True):
+        """The full SQL, or with tail=False the CTEs and the final SELECT separately (for calculations)."""
         keys = s["by"]  # check() guarantees these are cross_source dimensions
         key_cols = [self.cross_dims[k]["key"] for k in keys]
         ctes = []
@@ -369,12 +438,113 @@ class Compiler:
             alias = ident(self.measure_label(mid))
             select.append(f"{self._round(mid, mid)} AS {alias}")
             aliases[mid] = alias
-        sql = "WITH " + ",\n".join(ctes) + "\nSELECT " + ",\n       ".join(select) + "\n" + join
+        body = "SELECT " + ",\n       ".join(select) + "\n" + join
         for lk in lookups:
-            sql += "\n" + lk
+            body += "\n" + lk
+        if not tail:
+            return ctes, body
+        sql = "WITH " + ",\n".join(ctes) + "\n" + body
         if s["conditions"]:
             sql += "\nWHERE " + "\n  AND ".join(f"{c['measure']} {c['op']} {c['value']:g}" for c in s["conditions"])
         return self._tail(sql, s, aliases)
+
+    # ------------------------------------------------------------ calculations
+    def _compile_calc(self, s, notes):
+        """Run the question as a 'base' CTE, then calculate on top of it:
+        change -> one column per year side by side, then the change; share -> each row's % of its total."""
+        calc = s["calc"]
+        cfg = self.calcs[calc["type"]]
+        by = s["by"]
+        inner = dict(s, conditions=[], sort=None, top=None, calc=None)
+        picked = []
+        if calc["type"] == "change":
+            ydim = cfg["dimension"]
+            inner["by"] = by + [ydim]
+            inner["filters"] = {**s["filters"], ydim: [calc["from"], calc["to"]]}
+        else:
+            # shares are of the whole total; values picked for the 'across' category only choose which rows to show
+            picked = s["filters"].get(calc["across"], [])
+            inner["filters"] = {d: v for d, v in s["filters"].items() if d != calc["across"]}
+        used_sources = []
+        if s["cross"]:
+            ctes, body = self._cross(inner, notes, used_sources, tail=False)
+        else:
+            ctes, body = [], self._single(inner, notes, used_sources, tail=False)
+        ctes.append("base AS (\n" + "\n".join("  " + line for line in body.split("\n")) + "\n)")
+
+        dim_cols = [ident(self.dims[d]["label"]) for d in by]
+        columns = [dict(id=d, label=self.dims[d]["label"], kind="dim") for d in by]
+        aliases = {d: self.order_expr(d, ident(self.dims[d]["label"])) for d in by}
+        sel = list(dim_cols)
+
+        if calc["type"] == "change":
+            a, b = calc["from"], calc["to"]
+            ycol = ident(self.dims[cfg["dimension"]]["label"])
+            pivot = list(dim_cols)
+            units = set()
+            for mid in s["show"]:
+                m, label = self.meas[mid], self.measure_label(mid)
+                ch = cfg["change"][m["format"]]
+                fa, fb = ident(f"{label} {a}"), ident(f"{label} {b}")
+                pivot += [f"max({ident(label)}) FILTER (WHERE {ycol} = {lit(y)}) AS {col}" for y, col in ((a, fa), (b, fb))]
+                if ch["kind"] == "percent":
+                    fmt = "pct"
+                    expr = f"100.0 * ({fb} - {fa}) / nullif({fa}, 0)"
+                else:
+                    fmt = m["format"]
+                    expr = f"{fb} - {fa}"
+                clabel = ch["label"].format(label=m["label"])
+                sel += [fa, fb, f"round({expr}, {self.formats[fmt]['decimals']}) AS {ident(clabel)}"]
+                aliases[mid] = ident(clabel)
+                base_col = dict(kind="measure", format=m["format"], unit=m["unit"], measure=mid)
+                columns += [dict(base_col, id=f"{mid}@from", label=f"{label} {a}", role="from", year=a),
+                            dict(base_col, id=f"{mid}@to", label=f"{label} {b}", role="to", year=b),
+                            dict(id=mid, label=clabel, kind="measure", format=fmt, unit=ch["unit"] or m["unit"],
+                                 measure=mid, role="change")]
+                units.add(ch["phrase"])
+            ctes.append("years AS (\n  SELECT " + ",\n         ".join(pivot) + "\n  FROM base"
+                        + (f"\n  GROUP BY {', '.join(dim_cols)}" if dim_cols else "") + "\n)")
+            ctes.append("calc AS (\n  SELECT " + ",\n         ".join(sel) + "\n  FROM years\n)")
+            how = []
+            if "percentage points" in units:
+                how.append("rates in percentage points")
+            if "%" in units:
+                how.append("counts in %")
+            notes.append(f"Change: {b} compared with {a}" + (f" ({', '.join(how)})" if how else "") + ".")
+            used = set(by) | set(s["filters"])
+            for n in cfg.get("notes", []):
+                if a < n["before"] and (not n.get("dims") or used & set(n["dims"])):
+                    notes.append(n["text"])
+            for u in used_sources:
+                u["year"] = f"{a} and {b}"
+        else:
+            across = calc["across"]
+            part = [ident(self.dims[d]["label"]) for d in by if d != across]
+            over = f"PARTITION BY {', '.join(part)}" if part else ""
+            for mid in s["show"]:
+                m, label = self.meas[mid], self.measure_label(mid)
+                slabel = cfg["label_template"].format(label=m["label"])
+                sel += [ident(label), f"round(100.0 * {ident(label)} / nullif(sum({ident(label)}) OVER ({over}), 0), "
+                                      f"{self.formats['pct']['decimals']}) AS {ident(slabel)}"]
+                aliases[mid] = ident(slabel)
+                columns += [dict(id=f"{mid}@value", label=label, kind="measure", format=m["format"], unit=m["unit"],
+                                 measure=mid, role="value"),
+                            dict(id=mid, label=slabel, kind="measure", format="pct", unit="%", measure=mid, role="share")]
+            ctes.append("calc AS (\n  SELECT " + ",\n         ".join(sel) + "\n  FROM base\n)")
+            within = [self.dims[d]["by_phrase"] for d in by if d != across]
+            notes.append(f"Share: each {self.dims[across]['by_phrase']}'s % of the total"
+                         + (f" within each {join_words(within)}" if within else "") + ".")
+            if picked:
+                notes.append(f"Shares are of the total for every {self.dims[across]['by_phrase']}; "
+                             f"only the ones picked are shown.")
+
+        sql = "WITH " + ",\n".join(ctes) + "\nSELECT *\nFROM calc"
+        where = [f"{aliases[c['measure']]} {c['op']} {c['value']:g}" for c in s["conditions"]]
+        if picked:
+            where.insert(0, f"{ident(self.dims[calc['across']]['label'])} IN ({', '.join(lit(v) for v in picked)})")
+        if where:
+            sql += "\nWHERE " + "\n  AND ".join(where)
+        return dict(sql=self._tail(sql, s, aliases), columns=columns, notes=notes, sources=used_sources, calc=calc)
 
 
 # ------------------------------------------------------------ engine helpers (shared by server, checks and tests)
@@ -406,3 +576,25 @@ def discover_values(con, model):
         t = s["tables"][0]["name"]
         latest[source] = con.execute(f"SELECT year FROM {t} ORDER BY year_start DESC LIMIT 1").fetchone()[0]
     return values, latest
+
+
+def map_lookup(con, model):
+    """For the map: every state code with its name, region and every spelling the sources use for it
+    (PLFS reports code 25 as two territories)."""
+    mp = model.get("map")
+    if not mp:
+        return None
+    key, sdim = mp["key"], model["dimensions"]["state"]
+    out = {}
+    for code, name, region in con.execute(
+            f"SELECT {key}, {mp['name_column']}, {mp['region_column']} FROM {mp['table']} WHERE {sdim['leaf_sql']}").fetchall():
+        out[code] = dict(code=code, name=name, region=region, names=[name])
+    for src in model["sources"].values():
+        for t in src["tables"]:
+            if "state" not in t["dims"]:
+                continue
+            for code, name in con.execute(
+                    f"SELECT DISTINCT {key}, {sdim['column']} FROM {t['name']} WHERE {sdim['leaf_sql']}").fetchall():
+                if code in out and name not in out[code]["names"]:
+                    out[code]["names"].append(name)
+    return list(out.values())

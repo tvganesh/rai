@@ -5,9 +5,9 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
-const EMPTY = { show: [], by: [], filters: {}, conditions: [], sort: null, top: null };
+const EMPTY = { show: [], by: [], filters: {}, conditions: [], sort: null, top: null, calc: null };
 
-let MODEL, D, MS, VALUES, LATEST;
+let MODEL, D, MS, VALUES, LATEST, CALCS, MAP_STATES;
 let spec = clone(EMPTY);
 let display = "auto";
 let tab = "chart";
@@ -28,6 +28,36 @@ function valuesFor(dim, s = spec) {
   return out;
 }
 const isSingle = (dim, s = spec) => !!D[dim].single_unless_by && !s.by.includes(dim);
+const lower1 = t => t ? t[0].toLowerCase() + t.slice(1) : t;
+const calcOf = (s = spec) => (s.calc && CALCS[s.calc.type] ? s.calc : null);
+const shareDims = (s = spec) => s.by.filter(d => !D[d].not_additive);
+const effectiveBy = (s = spec) => s.by.filter(d => (s.filters[d] || []).length !== 1);
+/* The years a change can compare, oldest first, and the defaults (model: rules.calculations.change). */
+function changeYears(s = spec) {
+  const ydim = CALCS.change.dimension;
+  const srcs = sourcesOf(s).length ? sourcesOf(s) : D[ydim].sources;
+  const sets = srcs.map(x => new Set(VALUES[ydim][x] || []));
+  const years = [...sets[0]].filter(y => sets.every(st => st.has(y))).sort();
+  const from = years.includes(CALCS.change.default_from) ? CALCS.change.default_from : years[0];
+  return { years, from, to: years.at(-1) };
+}
+const calcFrom = (s = spec) => s.calc?.from || changeYears(s).from;
+const calcTo = (s = spec) => s.calc?.to || changeYears(s).to;
+const calcAcross = (s = spec) => (shareDims(s).includes(s.calc?.across) ? s.calc.across : shareDims(s)[0]);
+/* A number's name in the current calculation: "Change in …", "Share of …", or its own label. */
+function mLabel(m, s = spec) {
+  const c = calcOf(s);
+  if (c?.type === "change") return `Change in ${lower1(MS[m].label)}`;
+  if (c?.type === "share") return `Share of ${lower1(MS[m].label)}`;
+  return MS[m].label;
+}
+/* Unit of a condition on m: what the calculated column is measured in. */
+function condUnit(m, s = spec) {
+  const c = calcOf(s);
+  if (c?.type === "change") { const u = CALCS.change.change[MS[m].format].unit; return u === "points" ? " points" : u; }
+  if (c?.type === "share") return "%";
+  return MS[m].unit === "%" ? "%" : "";
+}
 
 /* Which fields can go where comes from the server (compiler.availability), so the rules live in one place.
    AVAIL[zone][fieldId] is null when allowed, otherwise the reason it isn't. */
@@ -43,6 +73,7 @@ function removeFrom(s, zone, id) {
     s.conditions = s.conditions.filter(c => c.measure !== id);
   } else if (zone === "by") {
     s.by = s.by.filter(d => d !== id);
+    if (s.calc?.across === id) delete s.calc.across;
   } else if (zone === "for") {
     if (id.startsWith("cond:")) s.conditions.splice(+id.slice(5), 1);
     else delete s.filters[id];
@@ -184,7 +215,7 @@ function renderZones() {
 
   const filterDims = Object.keys(spec.filters).filter(d => !spec.by.includes(d));
   const conds = spec.conditions.map((c, i) => chip("filter" + (c.value === "" ? " empty" : ""), `cond:${i}`,
-    `${MS[c.measure].label} ${OPS[c.op]} ${c.value === "" ? "…" : c.value}${MS[c.measure].unit === "%" && c.value !== "" ? "%" : ""}`,
+    `${mLabel(c.measure)} ${OPS[c.op]} ${c.value === "" ? "…" : c.value}${c.value !== "" ? condUnit(c.measure) : ""}`,
     { zone: "for", kind: "cond", cond: i, drag: false }));
   $("#zone-for").innerHTML = (filterDims.length || conds.length
     ? filterDims.map(d => chip("filter" + ((spec.filters[d] || []).length ? "" : " empty"), d, filterText(d), { zone: "for", kind: "dim", title: D[d].description })).join("") + conds.join("")
@@ -193,7 +224,7 @@ function renderZones() {
 
 function renderControls() {
   const opts = [`<option value="">Automatic</option>`]
-    .concat(spec.show.map(m => `<option value="${m}">${esc(MS[m].label)}</option>`))
+    .concat(spec.show.map(m => `<option value="${m}">${esc(mLabel(m))}</option>`))
     .concat(spec.by.map(d => `<option value="${d}">${esc(D[d].label)}</option>`));
   $("#sortField").innerHTML = opts.join("");
   $("#sortField").value = spec.sort?.field || "";
@@ -202,20 +233,48 @@ function renderControls() {
   if (spec.sort) $("#sortDir").textContent = isMeasure ? (spec.sort.dir === "desc" ? "Highest first ↓" : "Lowest first ↑") : (spec.sort.dir === "desc" ? "Z → A" : "A → Z");
   $("#topN").value = spec.top || "";
 
+  renderCalc();
   const dims = spec.by;
+  const eff = effectiveBy();
   const types = [
     ["auto", "Auto", true],
     ["bar", "Bar", dims.length >= 1],
     ["line", "Line", dims.includes("year")],
     ["scatter", "Scatter", spec.show.length >= 2 && dims.length >= 1],
+    ["map", "Map", !!MODEL.map && eff.length === 1 && MODEL.map.dims.includes(eff[0])],
   ];
   if (!types.find(t => t[0] === display)?.[2]) display = "auto";
   $("#display").innerHTML = types.map(([id, label, ok]) =>
-    `<button type="button" data-display="${id}" aria-pressed="${display === id}" ${ok ? "" : "disabled"}>${label}</button>`).join("");
+    `<button type="button" data-display="${id}" aria-pressed="${display === id}" ${ok ? "" : "disabled"}
+      ${id === "map" && !ok ? `title="${esc(`Put State or Region in 'by' (and nothing else that splits the rows) to show a map.`)}"` : ""}>${label}</button>`).join("");
 
   $("#undoBtn").disabled = !past.length;
   $("#redoBtn").disabled = !future.length;
   $("#examples").hidden = spec.show.length > 0;
+}
+
+/* The Calculate control: none, change between two years, or share of a total. Which ones can be switched on
+   comes from the server (AVAIL.calc), like the fields. */
+function renderCalc() {
+  const c = calcOf();
+  const why = AVAIL?.calc || {};
+  $("#calcType").innerHTML = `<option value="">None</option>` + Object.entries(CALCS).map(([k, cfg]) => {
+    const r = c?.type === k ? null : why[k];
+    return `<option value="${k}" ${c?.type === k ? "selected" : ""} ${r ? "disabled" : ""} title="${esc(r ? `Can't use now: ${r}` : cfg.description)}">${esc(cfg.label)}</option>`;
+  }).join("");
+  $("#calcType").title = c ? CALCS[c.type].description : "Compare two years, or show each row as a share of a total.";
+  const opts = $("#calcOpts"), note = $("#calcWhy");
+  note.hidden = true;
+  if (c?.type === "change") {
+    const { years } = changeYears();
+    const sel = (id, v) => `<select id="${id}">${years.map(y => `<option ${y === v ? "selected" : ""}>${y}</option>`).join("")}</select>`;
+    opts.innerHTML = `<label class="ctl">from ${sel("calcFrom", calcFrom())}</label><label class="ctl">to ${sel("calcTo", calcTo())}</label>`;
+  } else if (c?.type === "share") {
+    const ok = shareDims();
+    if (ok.length > 1) opts.innerHTML = `<label class="ctl">across <select id="calcAcross">${ok.map(d => `<option value="${d}" ${d === calcAcross() ? "selected" : ""}>${esc(D[d].label)}</option>`).join("")}</select></label>`;
+    else if (ok.length) opts.innerHTML = `<span class="ctl">across ${esc(D[ok[0]].label)}</span>`;
+    else { opts.innerHTML = ""; note.hidden = false; note.textContent = "Add a category to “by” to share the total across."; }
+  } else opts.innerHTML = "";
 }
 
 /* ------------------------------------------------------------------ natural-language question */
@@ -231,8 +290,13 @@ function describe(s) {
   const by = [...s.by];
   for (const [d, v] of Object.entries(s.filters)) if (D[d].single_unless_by && v.length > 1 && !by.includes(d)) by.push(d);
   for (const d of [...by]) if ((s.filters[d] || []).length === 1) by.splice(by.indexOf(d), 1);
+  const cl = calcOf(s);
+  // a share's 'across' category is the share itself ("each state's share"), not a breakdown or a filter
+  const across = cl?.type === "share" ? calcAcross(s) : null;
+  const acrossPicked = across ? (s.filters[across] || []) : [];
+  if (across && by.includes(across)) by.splice(by.indexOf(across), 1);
   const short = (d, v) => String(vlabel(d, v)).replace(/\s*\(.*\)$/, "");
-  const f = d => (by.includes(d) ? [] : (s.filters[d] || []));
+  const f = d => (d === across || by.includes(d) ? [] : (s.filters[d] || []));
   const mPhrase = m => MS[m].phrase || MS[m].label.toLowerCase();
 
   const plfsQualifier = () => {
@@ -261,6 +325,7 @@ function describe(s) {
     else { t(" in "); t("all schools", "q-d", "Totals across every school management and school type. Drag those categories into 'for' to narrow down."); }
   };
   const time = so => {
+    if (cl?.type === "change") { t(" change between "); t(calcFrom(s), "q-f"); t(" and "); t(calcTo(s), "q-f"); return; }
     if (by.includes("year")) return;
     const yv = f("year").filter(v => (VALUES.year[so] || []).includes(v));
     t(" in ");
@@ -286,7 +351,15 @@ function describe(s) {
     } else if (areaWord) { t(" in "); t(`${areaWord} areas`, "q-f"); }
   };
 
-  t("What was ");
+  const poss = w => w + (/s$/.test(w) ? "'" : "'s");
+  if (cl?.type === "change") t("How did ");
+  else if (across) {
+    t("What was ");
+    const names = acrossPicked.map(v => short(across, v));
+    if (names.length === 1) { t(poss(names[0]), "q-b"); t(" share of "); }
+    else if (names.length && names.length <= 3) { t("the shares of "); t(joinWords(names), "q-b"); t(" in "); }
+    else { t(`each ${poss(D[across].by_phrase)} share`, "q-b"); t(" of "); }
+  } else t("What was ");
   if (!src.length) {
     t("___", "q-blank", "Drag a number into Show to complete the question");
     place();
@@ -322,9 +395,10 @@ function describe(s) {
     t(", only where ");
     conds.forEach((c, i) => {
       if (i) t(i === conds.length - 1 ? " and " : ", ");
-      const u = MS[c.measure].unit === "%" ? "%" : "";
-      const v = MS[c.measure].format === "count" ? Number(c.value).toLocaleString("en-IN") : c.value;
-      t(`${mPhrase(c.measure)} is ${OPS[c.op]} ${v}${u}`, "q-f");
+      const u = condUnit(c.measure, s);
+      const v = MS[c.measure].format === "count" && !cl ? Number(c.value).toLocaleString("en-IN") : c.value;
+      const what = cl?.type === "change" ? `the change in ${mPhrase(c.measure)}` : cl?.type === "share" ? "the share" : mPhrase(c.measure);
+      t(`${what} is ${OPS[c.op]} ${v}${u}`, "q-f");
     });
   }
   t("?");
@@ -332,7 +406,7 @@ function describe(s) {
   // ordering and limit, in the same paragraph
   const more = [];
   const sf = s.sort?.field, dir = s.sort?.dir;
-  const mshort = m => MS[m].label.toLowerCase();
+  const mshort = m => lower1(mLabel(m, s));
   if (s.top) {
     if (sf && MS[sf]) more.push(`Top ${s.top}, ${dir === "desc" ? "highest" : "lowest"} ${mshort(sf)} first.`);
     else if (sf) more.push(`First ${s.top}, sorted by ${D[sf].by_phrase}${dir === "desc" ? " (Z to A)" : ""}.`);
@@ -469,8 +543,8 @@ function openCondition(i, anchor) {
   const p = $("#popover");
   p.innerHTML = `
     <h3>Condition</h3>
-    <p>Keep only rows where the number matches.</p>
-    <select id="cMeasure">${spec.show.map(m => `<option value="${m}" ${m === c.measure ? "selected" : ""}>${esc(MS[m].label)}</option>`).join("")}</select>
+    <p>Keep only rows where the ${calcOf() ? `${CALCS[calcOf().type].label.toLowerCase()} matches` : "number matches"}.</p>
+    <select id="cMeasure">${spec.show.map(m => `<option value="${m}" ${m === c.measure ? "selected" : ""}>${esc(mLabel(m))}</option>`).join("")}</select>
     <div class="cond-row">
       <select id="cOp">${Object.entries(OPS).map(([k, l]) => `<option value="${k}" ${k === c.op ? "selected" : ""}>${l}</option>`).join("")}</select>
       <input type="text" inputmode="decimal" id="cVal" value="${esc(c.value)}" placeholder="e.g. 10" autocomplete="off">
@@ -482,10 +556,16 @@ function openCondition(i, anchor) {
       <button type="button" class="btn small" id="cDone">Done</button></div>`;
   placePopover(anchor);
   const unit = (msg) => {
-    const u = MS[$("#cMeasure", p).value].unit;
+    const m = $("#cMeasure", p).value, u = MS[m].unit, cl = calcOf();
     const el = $("#cUnit", p);
     el.classList.toggle("bad", !!msg);
-    el.textContent = msg || (u === "%" ? "Unit: %. Type 10 for 10%." : `Unit: ${u}.`);
+    let text = u === "%" ? "Unit: %. Type 10 for 10%." : `Unit: ${u}.`;
+    if (cl?.type === "change") {
+      const ch = CALCS.change.change[MS[m].format];
+      text = ch.unit === "points" ? "Unit: percentage points. Type 2 for a rise of more than 2 points, or -2 with “less than” for a fall."
+        : ch.unit === "%" ? "Unit: % change. Type 10 for a rise of more than 10%." : `Unit: change in ${u}.`;
+    } else if (cl?.type === "share") text = "Unit: % of the total. Type 20 for 20%.";
+    el.textContent = msg || text;
   };
   unit();
   const apply = () => {
@@ -575,13 +655,18 @@ function fmt(col, v) {
   if (v == null) return "–";
   if (col.kind === "dim") return vlabel(col.id, v);
   const dec = (MODEL.rules.formats[col.format] || {}).decimals ?? 2;
-  if (dec === 0) return Math.round(v).toLocaleString("en-IN");
-  return Number(v).toFixed(dec);
+  const sign = col.role === "change" && v > 0 ? "+" : "";   // a change reads as a rise or a fall
+  if (dec === 0) return sign + Math.round(v).toLocaleString("en-IN");
+  return sign + Number(v).toFixed(dec);
 }
+const unitText = col => (col.unit === "%" ? "%" : col.unit === "points" ? " points" : "");
 function titleFor(out) {
-  const ms = spec.show.map(m => MS[m].label);
+  const cl = out.calc;
+  const ms = spec.show.map(m => (cl ? lower1(MS[m].label) : MS[m].label));
   const dims = out.columns.filter(c => c.kind === "dim" && (spec.filters[c.id] || []).length !== 1).map(c => c.label);
   let t = ms.length > 2 ? ms.slice(0, -1).join(", ") + " and " + ms.at(-1) : ms.join(" and ");
+  if (cl?.type === "change") t = `Change in ${t}, ${cl.from} to ${cl.to}`;
+  else if (cl?.type === "share") t = `Share of ${t}`;
   if (dims.length) t += " by " + dims.join(" and ");
   const parts = Object.entries(spec.filters).filter(([d, v]) => v.length && (!spec.by.includes(d) || v.length === 1))
     .map(([d, v]) => v.length > 2 ? `${D[d].label}: ${v.length} picked` : v.map(x => String(vlabel(d, x)).replace(/\s*\(.*\)$/, "")).join(" + "));
@@ -591,7 +676,7 @@ function renderResult() {
   const out = last;
   $("#empty").hidden = true;
   $("#resTitle").textContent = titleFor(out);
-  $("#resNotes").innerHTML = out.notes.map(n => `<span class="note${/different|no year/.test(n) ? " warn" : ""}">${esc(n)}</span>`).join("");
+  $("#resNotes").innerHTML = out.notes.map(n => `<span class="note${/different|no year|approximate|includes/.test(n) ? " warn" : ""}">${esc(n)}</span>`).join("");
   $("#resMeta").textContent = `${out.rows.length.toLocaleString()} row${out.rows.length === 1 ? "" : "s"} · ${out.elapsed_ms} ms · ` +
     out.sources.map(s => `${s.label} (${s.table})`).join(" + ");
   const q = describe(spec);
@@ -637,7 +722,12 @@ function showTab(t) {
   if (t === "chart" && last) renderChart(last);
 }
 function renderTable(out) {
-  const head = out.columns.map((c, i) => `<th class="${c.kind === "measure" ? "num" : ""}" data-col="${c.id}" title="Sort by ${esc(c.label)}">${esc(c.label)}${spec.sort?.field === c.id ? (spec.sort.dir === "desc" ? " ↓" : " ↑") : ""}</th>`).join("");
+  // a calculated question sorts on its calculated column (whose id is the number's id)
+  const head = out.columns.map(c => {
+    const key = c.measure || c.id;
+    const sorted = spec.sort?.field === c.id;
+    return `<th class="${c.kind === "measure" ? "num" : ""}" data-col="${key}" title="Sort by ${esc(c.measure && c.id !== key ? mLabel(key) : c.label)}">${esc(c.label)}${sorted ? (spec.sort.dir === "desc" ? " ↓" : " ↑") : ""}</th>`;
+  }).join("");
   const body = out.rows.map(r => "<tr>" + r.map((v, i) => {
     const c = out.columns[i];
     return `<td class="${c.kind === "measure" ? "num" : ""} ${v == null ? "null" : ""}">${esc(fmt(c, v))}</td>`;
@@ -646,10 +736,22 @@ function renderTable(out) {
 }
 
 function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+/* The numbers a chart is about: the calculated column of a calculation (change, share), not the values
+   it was worked out from (which stay in the table and can still be picked under "Chart"). */
+const primaryOf = out => out.columns.filter(c => c.kind === "measure" && (!c.role || c.role === "change" || c.role === "share"));
+/* The category a map can show: the only one that splits the rows, if it's State or Region. */
+function mapDim(out) {
+  if (!MODEL.map) return null;
+  const dims = out.columns.map((c, i) => ({ c, i })).filter(x => x.c.kind === "dim");
+  const varying = dims.filter(x => new Set(out.rows.map(r => r[x.i])).size > 1);
+  const cand = varying.length ? varying : dims;
+  return cand.length === 1 && MODEL.map.dims.includes(cand[0].c.id) ? cand[0].c : null;
+}
 function chartKind(out) {
   const dims = out.columns.filter(c => c.kind === "dim").map(c => c.id);
-  const nm = out.columns.filter(c => c.kind === "measure").length;
+  const nm = primaryOf(out).length;
   if (!dims.length) return "kpi";
+  if (display === "map" && mapDim(out)) return "map";
   if (display === "line" && dims.includes("year")) return "line";
   if (display === "scatter" && nm >= 2) return "scatter";
   if (display === "bar") return "bar";
@@ -663,19 +765,21 @@ function renderChart(out) {
   const cols = out.columns;
   const dims = cols.filter(c => c.kind === "dim");
   const meas = cols.filter(c => c.kind === "measure");
+  const primary = primaryOf(out);
   const kind = chartKind(out);
+  $("#chartNote").hidden = true;
 
-  // which measure to chart when there are several (bar/line)
+  // which measure to chart when there are several (bar/line/map); a calculation starts on its calculated column
   const wrap = $("#chartMeasureWrap");
   $("#barColourWrap").hidden = true;
-  if (meas.length > 1 && (kind === "bar" || kind === "line")) {
-    if (!meas.find(m => m.id === chartMeasure)) chartMeasure = meas[0].id;
+  if (meas.length > 1 && (kind === "bar" || kind === "line" || kind === "map")) {
+    if (!meas.find(m => m.id === chartMeasure)) chartMeasure = primary[0].id;
     $("#chartMeasure").innerHTML = meas.map(m => `<option value="${m.id}" ${m.id === chartMeasure ? "selected" : ""}>${esc(m.label)}</option>`).join("");
     wrap.hidden = false;
-  } else { wrap.hidden = true; chartMeasure = meas[0]?.id; }
+  } else { wrap.hidden = true; chartMeasure = primary[0]?.id; }
 
   if (kind === "kpi") {
-    el.innerHTML = `<div class="kpis">${meas.map((m, i) => `<div class="kpi"><span>${esc(MS[m.id].label)}</span><b>${esc(fmt(m, out.rows[0][dims.length + i]))}</b><small>${esc(m.unit === "%" ? "%" : m.unit)}</small></div>`).join("")}</div>`;
+    el.innerHTML = `<div class="kpis">${meas.map(m => `<div class="kpi${m.role === "change" ? " change" : ""}"><span>${esc(m.label)}</span><b>${esc(fmt(m, out.rows[0][cols.indexOf(m)]))}</b><small>${esc(m.unit === "%" ? "%" : m.unit)}</small></div>`).join("")}</div>`;
     return;
   }
   // rows -> objects with display labels for categories
@@ -704,7 +808,10 @@ function renderChart(out) {
     legend: { labelColor: ink, titleColor: muted, labelFontSize: 12, titleFontSize: 12, orient: "top", symbolType: "circle" },
   };
   let vl;
-  const m = meas.find(x => x.id === chartMeasure) || meas[0];
+  const m = meas.find(x => x.id === chartMeasure) || primary[0];
+  // a change has a direction: two hues either side of a neutral grey at zero, on a symmetric scale
+  if (kind === "map") { renderMap(out, m, el, config); return; }
+  const diverging = id => divergingScale(values.map(v => v[id]));
 
   if (kind === "line") {
     const other = chartDims.find(d => d.id !== "year");
@@ -722,7 +829,7 @@ function renderChart(out) {
       },
     };
   } else if (kind === "scatter") {
-    const [mx, my] = meas;
+    const [mx, my] = primary.length >= 2 ? primary : meas;
     const label = chartDims[0];
     vl = {
       width: "container", height: 360,
@@ -761,24 +868,105 @@ function renderChart(out) {
       sel.querySelector('option[value="category"]').disabled = !catOk;
       sel.querySelector('option[value="category"]').textContent = catOk ? "By category" : "By category (8 or fewer bars)";
       $("#barColourWrap").hidden = false;
-      let mode = barColour === "auto" ? (catOk ? "category" : "value") : barColour;
+      sel.querySelector('option[value="value"]').textContent = m.role === "change" ? "By value (fall ↔ rise)" : "By value (light to dark)";
+      let mode = barColour === "auto" ? (m.role === "change" ? "value" : catOk ? "category" : "value") : barColour;
       if (mode === "category" && !catOk) mode = "value";
       if (mode === "category") enc.color = { field: axisDim.id, type: "nominal", legend: null, scale: { domain: catDomain, range: series } };
+      else if (mode === "value" && m.role === "change") enc.color = { field: m.id, type: "quantitative", legend: null, scale: diverging(m.id) };
       else if (mode === "value") enc.color = { field: m.id, type: "quantitative", legend: null, scale: { zero: false, range: [css("--seq-lo"), css("--seq-hi")] } };
       else enc.color = { value: series[0] };
     }
     const bars = { mark: { type: "bar", cornerRadiusEnd: 4, stroke: css("--surface"), strokeWidth: 2 }, encoding: enc };
-    const labels = !colorDim && nAxis <= 30 ? [{
-      mark: { type: "text", align: "left", dx: 4, fontSize: 11, color: muted },
-      encoding: { y: enc.y, x: enc.x, text: { field: m.id, type: "quantitative", format: m.format === "count" ? ",.0f" : ",.1f" } },
-    }] : [];
+    // value labels sit just past the end of each bar: to the right of rises, to the left of falls
+    const labelFor = (test, align, dx) => ({
+      transform: [{ filter: test }],
+      mark: { type: "text", align, dx, fontSize: 11, color: muted },
+      encoding: { y: enc.y, x: enc.x, text: { field: m.id, type: "quantitative", format: (m.role === "change" ? "+" : "") + (m.format === "count" ? ",.0f" : ",.1f") } },
+    });
+    const f = `datum[${JSON.stringify(m.id)}]`;
+    const labels = !colorDim && nAxis <= 30 ? [labelFor(`${f} == null || ${f} >= 0`, "left", 4), labelFor(`${f} < 0`, "right", -4)] : [];
     vl = { width: "container", height: { step: colorDim ? 10 * nColor + 6 : 24 }, layer: [bars, ...labels] };
   }
   vl.$schema = "https://vega.github.io/schema/vega-lite/v5.json";
   vl.data = { values };
   vl.config = config;
   vl.padding = { left: 4, right: 40, top: 8, bottom: 4 };
-  vegaEmbed(el, vl, { actions: false, renderer: "svg" }).catch(err => { el.textContent = "Chart failed: " + err.message; });
+  embed(el, vl, "Chart");
+}
+/* Each render draws into a fresh element, so a slower earlier render (the map loads its boundaries
+   asynchronously) can't land on top of a newer one; the previous view is cleaned up. */
+let chartView = null;
+function embed(el, vl, what) {
+  const host = document.createElement("div");
+  host.style.cssText = "display:block;width:100%";   // vega-embed makes its element inline-block, which would shrink to 0
+  el.replaceChildren(host);
+  if (chartView) { chartView.finalize(); chartView = null; }
+  vegaEmbed(host, vl, { actions: false, renderer: "svg" })
+    .then(r => { if (host.isConnected) chartView = r.view; else r.view.finalize(); })
+    .catch(err => { if (host.isConnected) el.textContent = `${what} failed: ${err.message}`; });
+}
+
+/* ------------------------------------------------------------------ map */
+/* A choropleth of India. Each state takes its row's value; with Region in 'by', every state takes its
+   region's value. States with no value (not in the source, or not in the rows shown) get a dashed outline. */
+/* Two hues either side of a neutral grey at zero, symmetric so equal rises and falls get equal colour. */
+function divergingScale(nums) {
+  const M = Math.max(...nums.filter(v => v != null).map(Math.abs)) || 1;
+  return { domain: [-M, 0, M], range: [css("--div-neg"), css("--div-mid"), css("--div-pos")], interpolate: "lab" };
+}
+function renderMap(out, m, el, config) {
+  const geo = mapDim(out);
+  const gi = out.columns.indexOf(geo), mi = out.columns.indexOf(m);
+  const nameToCode = {}, regionCodes = {};
+  for (const st of MAP_STATES) {
+    for (const n of st.names) nameToCode[n] = st.code;
+    (regionCodes[st.region] ||= []).push(st.code);
+  }
+  const per = {};
+  for (const r of out.rows) {
+    const codes = geo.id === "region" ? (regionCodes[r[gi]] || []) : [nameToCode[r[gi]]].filter(c => c != null);
+    for (const code of codes) (per[code] ||= []).push({ label: vlabel(geo.id, r[gi]), v: r[mi] });
+  }
+  const show = v => (v == null ? "no data" : fmt(m, v) + unitText(m));
+  const rows = MAP_STATES.map(st => {
+    const e = per[st.code] || [];
+    return { code: st.code, state: st.name, region: st.region, v: e.length === 1 ? e[0].v : null,
+      shown: !e.length ? "No data" : e.length === 1 ? show(e[0].v) : e.map(x => `${x.label}: ${show(x.v)}`).join(" · ") };
+  });
+  const scale = m.role === "change" ? divergingScale(rows.map(r => r.v)) : { zero: false, range: [css("--seq-lo"), css("--seq-hi")], interpolate: "lab" };
+  const tooltip = [{ field: "state", title: "State" }, ...(geo.id === "region" ? [{ field: "region", title: "Region" }] : []),
+    { field: "shown", title: m.label }];
+  const width = el.clientWidth || 600;
+  const vl = {
+    $schema: "https://vega.github.io/schema/vega-lite/v5.json",
+    width: "container", height: Math.round(Math.min(680, Math.max(380, width * 1.05))),
+    data: { url: MODEL.map.file, format: { type: "topojson", feature: MODEL.map.object } },
+    transform: [{ lookup: `properties.${MODEL.map.key}`, from: { data: { values: rows }, key: "code", fields: ["state", "region", "v", "shown"] } }],
+    projection: { type: "mercator" },
+    layer: [
+      { mark: { type: "geoshape", fill: css("--surface"), stroke: css("--line-strong"), strokeWidth: 0.8, strokeDash: [3, 2] }, encoding: { tooltip } },
+      { transform: [{ filter: "datum.v != null" }],
+        mark: { type: "geoshape", stroke: css("--surface"), strokeWidth: 0.8 },
+        encoding: {
+          color: { field: "v", type: "quantitative", title: m.label, scale,
+            legend: { orient: "bottom-left", direction: "vertical", gradientLength: 150, titleLimit: 280,
+              labelExpr: `${m.role === "change" ? "(datum.value > 0 ? '+' : '') + " : ""}format(datum.value, '${m.format === "count" ? "~s" : ",.1f"}')` } },
+          tooltip,
+        } },
+    ],
+    config, padding: { left: 4, right: 4, top: 8, bottom: 4 },
+  };
+  embed(el, vl, "Map");
+
+  const none = rows.filter(r => r.shown === "No data").map(r => r.state);
+  const split = rows.filter(r => (per[r.code] || []).length > 1).map(r => r.state);
+  const bits = [];
+  if (none.length) bits.push(`Dashed outline: no figure${spec.top ? ` (only the top ${spec.top} are shown)` : ""}` +
+    (none.length <= 4 ? ` for ${joinWords(none)}.` : ` for ${none.length} states and UTs.`));
+  if (split.length) bits.push(`${joinWords(split)} has two figures in the labour data (hover to see both), so it isn't coloured.`);
+  bits.push(MODEL.map.attribution);
+  $("#chartNote").textContent = bits.join(" ");
+  $("#chartNote").hidden = false;
 }
 
 /* ------------------------------------------------------------------ SQL panel under the question */
@@ -898,6 +1086,20 @@ function wire() {
   });
 
   // controls
+  $("#calcType").addEventListener("change", e => {
+    const k = e.target.value;
+    const calc = k === "change" ? { type: k, from: changeYears().from, to: changeYears().to }
+      : k === "share" ? { type: k, ...(shareDims()[0] ? { across: shareDims()[0] } : {}) } : null;
+    const next = { ...clone(spec), calc };
+    // a condition is measured in the calculated number's units (points of change, % share), so old ones don't carry over
+    if (next.conditions.some(c => c.value !== "")) { next.conditions = []; toast("Conditions removed: they now apply to the calculated number"); }
+    setSpec(next);
+  });
+  $("#calcOpts").addEventListener("change", e => {
+    if (e.target.id === "calcFrom" || e.target.id === "calcTo")
+      setSpec({ ...clone(spec), calc: { ...spec.calc, from: $("#calcFrom").value, to: $("#calcTo").value } });
+    else if (e.target.id === "calcAcross") setSpec({ ...clone(spec), calc: { ...spec.calc, across: e.target.value } });
+  });
   $("#sortField").addEventListener("change", e => {
     const f = e.target.value;
     setSpec({ ...clone(spec), sort: f ? { field: f, dir: MS[f] ? "desc" : "asc" } : null });
@@ -950,6 +1152,8 @@ function renderExamples() {
   $("#exampleGrid").innerHTML = MODEL.examples.map((ex, i) => {
     const s = ex.spec;
     const tags = [...s.show.map(m => MS[m].label), ...s.by.map(d => "by " + D[d].label)];
+    if (s.calc?.type === "change") tags.push(`change ${s.calc.from} → ${s.calc.to}`);
+    else if (s.calc?.type === "share") tags.push("share of total");
     return `<button type="button" class="example" data-ex="${i}"><b>${esc(ex.title)}</b><span class="tags">${tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</span></button>`;
   }).join("");
   $("#exampleGrid").addEventListener("click", e => {
@@ -967,6 +1171,8 @@ function renderExamples() {
     const p = await r.json();
     MODEL = p.model; D = MODEL.dimensions; MS = MODEL.measures; VALUES = p.values; LATEST = p.latest_year;
     OPS = MODEL.rules.condition_ops;
+    CALCS = MODEL.rules.calculations || {};
+    MAP_STATES = p.map_states || [];
   } catch {
     document.body.innerHTML = `<div class="empty error" style="min-height:100vh"><div><span class="etitle">Can't reach the local server</span>Start it with <code>.venv/bin/python query_builder/server.py</code> and reload this page.</div></div>`;
     return;

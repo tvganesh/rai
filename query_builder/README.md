@@ -38,6 +38,19 @@ The first time only (or after rebuilding `warehouse/rai.duckdb`), export the dat
 - Greyed-out fields can't be combined with the current question. Hover a field to see why.
 - **Show SQL** (top right of the question) opens the SQL built from your question, highlighted and
   updating as you drag, with a Copy button. The choice is remembered.
+- **Calculate** (under the slots) works something out from the numbers in Show:
+  - **Change between years** compares two years side by side, e.g. *"How did labour force participation
+    among women change between 2017-18 and 2023-24, for each state?"*. Rates change in percentage points,
+    counts in %. The table shows both years and the change; the chart shows the change, with rises in blue
+    and falls in red. Labour data only: the school data has one year.
+  - **Share of total** shows each row as a % of the total across one category, e.g. each school
+    management's share of enrolment. With State also in "by", shares are within each state. Picking
+    values (e.g. only Private Unaided) chooses which rows to show; the shares are still of the full total.
+    Counts only, and not across Age group (the bands overlap) or Year.
+  - A condition then applies to the calculated number, e.g. "change more than 2 points" or "share at least 20%".
+- **Map** (chart type) colours India's states by the number when State or Region is the only category that
+  splits the rows. With Region, each state takes its region's value. A change uses the blue–red scale.
+  States with no figure have a dashed outline. Hover a state for its value.
 - Sort, Show top N and the chart type are under the slots. Results update immediately.
 - Bar charts are coloured by category when there are 8 bars or fewer (a category with 8 or fewer values,
   like school management, keeps the same colour per value), and light-to-dark by value when there are
@@ -57,6 +70,9 @@ The data has traps that are easy to fall into with plain SQL. The compiler handl
 - **Region** (North, Central, East, North East, West, South, following India's Zonal Councils) is joined
   from the State table at query time. Counts are added up across each region's states and rates are
   recalculated from them. Region works for labour numbers, school numbers, and comparisons of the two.
+- **Change between years** warns when a comparison reaches back before 2017-18 (the older EUS survey used a
+  different method; Andhra Pradesh then includes Telangana) or to 1999-00 (before Jharkhand, Chhattisgarh
+  and Uttarakhand). These notes live in `rules.calculations` in `semantic_model.json`.
 - Labour and school numbers can be combined **by State, Area or Region only**, each side keeping its own
   filters. Both years are shown, because the sources don't overlap in time.
 
@@ -66,7 +82,7 @@ Each result lists the defaults it used as notes under the title.
 
 ```sh
 .venv/bin/python query_builder/model_check.py   # check semantic_model.json against the data
-.venv/bin/python -m pytest                       # 72 tests (48 run without the data)
+.venv/bin/python -m pytest                       # 98 tests (60 run without the data)
 ```
 
 The server runs the model check at startup and won't start if the model has errors: a formula that
@@ -90,6 +106,7 @@ repository, so the data tests are skipped there; run the full suite locally.
 | `server.py` | Local web server: `/api/model`, `/api/query`, and the static files |
 | `export_data.py` | Writes `data/*.parquet` from `warehouse/rai.duckdb` |
 | `static/` | The UI (`index.html`, `app.js`, `app.css`) and the chart libraries (Vega-Lite), stored locally so it works offline |
+| `static/geo/india_states.topo.json` | State boundaries for the map (36 states and UTs, keyed by `state_code`). From the [DataMeet India community](https://github.com/datameet/maps) `States/Admin2` (CC BY 4.0), simplified to 2% with mapshaper; see below |
 
 A question is stored as JSON, for example:
 
@@ -98,8 +115,24 @@ A question is stored as JSON, for example:
  "conditions": [], "sort": {"field": "lfpr", "dir": "desc"}, "top": 10}
 ```
 
+With a calculation: `"calc": {"type": "change", "from": "2017-18", "to": "2023-24"}` or
+`"calc": {"type": "share", "across": "management"}`.
+
+### The map file
+
+Rebuilt from DataMeet's shapefile with [mapshaper](https://github.com/mbloch/mapshaper) (`npm i mapshaper`):
+
+```sh
+mapshaper Admin2.shp -require query_builder/tools/map_state_codes.js alias=C -each 'state_code = C[ST_NM]; delete ST_NM' \
+  -simplify 2% keep-shapes -filter-slivers -rename-layers states \
+  -o format=topojson quantization=10000 india_states.topo.json
+```
+
+where `tools/map_state_codes.js` maps each `ST_NM` to the `state_code` used in `dim_state`. The model check confirms every
+state has a shape. Attribution is shown under the map, as CC BY 4.0 requires.
+
 ## Not in the prototype yet
 
-- Calculated fields (change between years, % share), the India map, saved question library
+- Saved question library, change over more than two years at once (use Year in "by" for a trend)
 - Typing a question in plain English
 - Deployment: the server only listens on your own machine (127.0.0.1) and has no login

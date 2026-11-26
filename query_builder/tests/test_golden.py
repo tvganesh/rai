@@ -143,3 +143,67 @@ def test_region_school_totals_match_their_states(run, con):
         SELECT sum(u.enrolment_total), sum(u.teachers_total) FROM udise_state u JOIN dim_state d USING (state_code)
         WHERE d.region = 'South' AND u.state_code <> 0 AND u.sector = 'All' AND u.management = 'All' AND u.school_type = 'All'""")
     assert rows[0]["enrolment"] == enrol and rows[0]["teachers"] == teach
+
+
+# ------------------------------------------------------------ calculations
+def test_change_matches_the_published_rates(run, con):
+    rows, _ = run(spec(show=["unemployment_rate"], by=["sex"], calc={"type": "change", "from": "2017-18", "to": "2023-24"}))
+    pub = {(y, s): ur for y, s, ur in ref(con, """
+        SELECT year, sex, ur FROM plfs_india WHERE age_group = '15+' AND sector = 'All' AND social_group = 'All'
+          AND sex <> 'All' AND year IN ('2017-18', '2023-24')""")}
+    assert len(rows) == 2
+    for r in rows:
+        a, b = pub[("2017-18", r["sex"])], pub[("2023-24", r["sex"])]
+        assert r["unemployment_rate@from"] == pytest.approx(a, abs=TOL)
+        assert r["unemployment_rate@to"] == pytest.approx(b, abs=TOL)
+        assert r["unemployment_rate"] == pytest.approx(b - a, abs=2 * TOL)
+
+
+def test_change_of_a_count_is_percent_growth(run):
+    rows, _ = run(spec(show=["population"], calc={"type": "change", "from": "2017-18", "to": "2023-24"}))
+    r = rows[0]
+    assert r["population"] == pytest.approx(100 * (r["population@to"] - r["population@from"]) / r["population@from"], abs=0.01)
+
+
+def test_change_condition_keeps_only_falls(run):
+    rows, _ = run(spec(show=["unemployment_rate"], by=["state"], calc={"type": "change", "from": "2020-21", "to": "2023-24"},
+                       conditions=[{"measure": "unemployment_rate", "op": "<", "value": 0}]))
+    assert rows and all(r["unemployment_rate"] < 0 for r in rows)
+    assert all(r["unemployment_rate@to"] < r["unemployment_rate@from"] for r in rows)
+
+
+def test_shares_add_up_to_100(run):
+    rows, _ = run(spec(show=["enrolment"], by=["management"], calc={"type": "share"}))
+    assert sum(r["enrolment"] for r in rows) == pytest.approx(100, abs=0.05)
+    rows, _ = run(spec(show=["enrolment"], by=["state", "management"], calc={"type": "share", "across": "management"}))
+    per_state = {}
+    for r in rows:
+        per_state[r["state"]] = per_state.get(r["state"], 0) + (r["enrolment"] or 0)
+    assert len(per_state) == 36 and all(v == pytest.approx(100, abs=0.05) for v in per_state.values())
+
+
+def test_picked_share_matches_the_full_breakdown(run):
+    full, _ = run(spec(show=["enrolment"], by=["state", "management"], calc={"type": "share", "across": "management"}))
+    picked, _ = run(spec(show=["enrolment"], by=["state", "management"], calc={"type": "share", "across": "management"},
+                         filters={"management": ["Private Unaided"]}))
+    want = {r["state"]: r["enrolment"] for r in full if r["management"] == "Private Unaided"}
+    assert {r["state"]: r["enrolment"] for r in picked} == want
+
+
+def test_state_shares_of_india_match_the_counts(run):
+    rows, _ = run(spec(show=["population"], by=["state"], calc={"type": "share"}))
+    total = sum(r["population@value"] for r in rows)
+    for r in rows:
+        assert r["population"] == pytest.approx(100 * r["population@value"] / total, abs=0.01)
+
+
+# ------------------------------------------------------------ map
+def test_map_lookup_covers_every_state_and_spelling(model, con):
+    from compiler import map_lookup
+    states = map_lookup(con, model)
+    names = {n for s in states for n in s["names"]}
+    assert len(states) == 36
+    for (name,) in ref(con, "SELECT DISTINCT state_name FROM plfs_state WHERE state_code <> 0 "
+                            "UNION SELECT DISTINCT state_name FROM udise_state WHERE state_code <> 0"):
+        assert name in names, name
+    assert {"Daman & Diu", "Dadra & Nagar Haveli"} <= set(next(s for s in states if s["code"] == 25)["names"])

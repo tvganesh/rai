@@ -7,13 +7,14 @@ The server runs the same check at startup and refuses to start if there are erro
 Errors   = the model is wrong and questions would fail or give wrong answers.
 Warnings = something looks odd (e.g. a value missing from a display order) but still works.
 """
-import os, sys
+import json, os, sys
 import duckdb
 from compiler import Compiler, SpecError, discover_values, load_model, lit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
 OPS_ALLOWED = {">", ">=", "<", "<=", "="}
+CALC_KINDS = {"change", "share"}   # calculations compiler.py knows how to build
 REQUIRED = {
     "dimension": ["label", "column", "sources", "by_phrase", "description"],
     "measure": ["label", "source", "unit", "format", "sql", "phrase", "description"],
@@ -186,6 +187,67 @@ def check_model(model, con):
                 err(f"rules.cross_source: label table {lt} not found")
             elif not {c["key"], c["label_column"]} <= cols[lt]:
                 err(f"rules.cross_source: {lt} needs columns {c['key']} and {c['label_column']}")
+
+    # calculations
+    calcs = rules.get("calculations", {})
+    for kind in calcs:
+        if kind not in CALC_KINDS:
+            err(f"rules.calculations: unknown calculation {kind!r} (the compiler knows {sorted(CALC_KINDS)})")
+        elif "label" not in calcs[kind] or "description" not in calcs[kind]:
+            err(f"rules.calculations.{kind}: needs 'label' and 'description'")
+    if "change" in calcs:
+        ch = calcs["change"]
+        ydim = ch.get("dimension")
+        if ydim not in dims:
+            err(f"rules.calculations.change: unknown dimension {ydim!r}")
+        else:
+            years = set()
+            for src in dims[ydim]["sources"]:
+                tabs = [t["name"] for t in sources.get(src, {}).get("tables", []) if ydim in t["dims"] and t["name"] in tables]
+                for t in tabs[:1]:
+                    years |= {r[0] for r in con.execute(f"SELECT DISTINCT {dims[ydim]['column']} FROM {t}").fetchall()}
+            if ch.get("default_from") and ch["default_from"] not in years:
+                err(f"rules.calculations.change: default_from {ch['default_from']!r} is not a year in the data")
+            for n in ch.get("notes", []):
+                if n.get("before") not in years:
+                    err(f"rules.calculations.change: note 'before' {n.get('before')!r} is not a year in the data")
+                for d in n.get("dims", []):
+                    if d not in dims:
+                        err(f"rules.calculations.change: note lists unknown dimension {d!r}")
+        for fmt in rules["formats"]:
+            c = ch.get("change", {}).get(fmt)
+            if not c or c.get("kind") not in ("difference", "percent") or "{label}" not in c.get("label", ""):
+                err(f"rules.calculations.change.change.{fmt}: needs kind (difference/percent) and a label with {{label}}")
+    if "share" in calcs and "{label}" not in calcs["share"].get("label_template", ""):
+        err("rules.calculations.share: label_template needs {label}")
+    for mid, m in meas.items():
+        if m.get("additive") and not str(m.get("sql", "")).strip().lower().startswith("sum("):
+            err(f"measure {mid}: marked additive but its formula isn't a plain sum(...)")
+
+    # map
+    mp = model.get("map")
+    if mp:
+        path = os.path.join(HERE, "static", mp.get("file", ""))
+        if not os.path.isfile(path):
+            err(f"map: file {mp.get('file')} not found in static/")
+        elif mp.get("table") not in tables or not {mp.get("key"), mp.get("name_column"), mp.get("region_column")} <= cols[mp["table"]]:
+            err(f"map: table {mp.get('table')} needs columns {mp.get('key')}, {mp.get('name_column')}, {mp.get('region_column')}")
+        else:
+            with open(path, encoding="utf-8") as fh:
+                topo = json.load(fh)
+            geoms = topo.get("objects", {}).get(mp.get("object"), {}).get("geometries")
+            if geoms is None:
+                err(f"map: object {mp.get('object')!r} not found in {mp['file']}")
+            else:
+                shapes = {g.get("properties", {}).get(mp["key"]) for g in geoms}
+                codes = {r[0] for r in con.execute(f"SELECT {mp['key']} FROM {mp['table']} WHERE {dims['state']['leaf_sql']}").fetchall()}
+                if codes - shapes:
+                    warn(f"map: no shape for {mp['key']} {sorted(codes - shapes)}")
+                if shapes - codes:
+                    err(f"map: shapes with unknown {mp['key']} {sorted(shapes - codes, key=str)}")
+        for d in mp.get("dims", []):
+            if d not in dims:
+                err(f"map: unknown dimension {d!r}")
 
     # examples compile and return rows (only if the model itself is sound)
     if not errors:

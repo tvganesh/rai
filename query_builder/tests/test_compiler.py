@@ -230,3 +230,126 @@ def test_cross_source_by_region(comp):
 def test_region_is_available_for_both_sources(comp):
     a = comp.availability(spec(show=["unemployment_rate", "pupil_teacher_ratio"]))
     assert a["by"]["region"] is None and a["for"]["region"] is None
+
+
+# ------------------------------------------------------------ calculations: change between years
+CHANGE = {"type": "change", "from": "2017-18", "to": "2023-24"}
+
+
+def test_change_pivots_two_years_and_subtracts(comp):
+    out = comp.compile(spec(show=["lfpr"], by=["state"], calc=CHANGE))
+    sql = out["sql"]
+    assert "year IN ('2017-18', '2023-24')" in sql
+    assert """FILTER (WHERE "Year" = '2017-18')""" in sql and """FILTER (WHERE "Year" = '2023-24')""" in sql
+    assert '"Labour force participation (%) 2023-24" - "Labour force participation (%) 2017-18"' in sql
+    assert [(c["id"], c.get("role")) for c in out["columns"]] == [
+        ("state", None), ("lfpr@from", "from"), ("lfpr@to", "to"), ("lfpr", "change")]
+    assert out["columns"][-1]["unit"] == "points"
+    assert out["calc"] == CHANGE
+    assert out["sources"][0]["year"] == "2017-18 and 2023-24"
+
+
+def test_change_of_a_count_is_a_percent(comp):
+    out = comp.compile(spec(show=["population"], calc=CHANGE))
+    assert "100.0 * (" in out["sql"] and "nullif(" in out["sql"]
+    col = out["columns"][-1]
+    assert col["label"] == "Population: change (%)" and col["unit"] == "%" and col["format"] == "pct"
+    assert "Change: 2023-24 compared with 2017-18 (counts in %)." in out["notes"]
+
+
+def test_change_defaults_and_order_of_years(comp):
+    assert comp.compile(spec(show=["lfpr"], calc={"type": "change"}))["calc"] == CHANGE
+    swapped = comp.compile(spec(show=["lfpr"], calc={"type": "change", "from": "2023-24", "to": "2017-18"}))
+    assert swapped["calc"] == CHANGE
+    with pytest.raises(SpecError, match="two different years"):
+        comp.compile(spec(show=["lfpr"], calc={"type": "change", "from": "2023-24", "to": "2023-24"}))
+    with pytest.raises(SpecError, match="Unknown year"):
+        comp.compile(spec(show=["lfpr"], calc={"type": "change", "from": "1990-91"}))
+
+
+def test_change_rules(comp):
+    assert "only one year" in comp.check(spec(show=["enrolment"], calc=CHANGE))
+    assert "can't also be in 'by' or 'for'" in comp.check(spec(show=["lfpr"], by=["year"], calc=CHANGE))
+    assert "can't also be in 'by' or 'for'" in comp.check(spec(show=["lfpr"], filters={"year": ["2019-20"]}, calc=CHANGE))
+    avail = comp.availability(spec(show=["lfpr"], by=["state"], calc=CHANGE))
+    assert avail["by"]["year"] and avail["for"]["year"]
+    assert avail["show"]["enrolment"]          # school data has one year
+    assert avail["show"]["unemployment_rate"] is None
+
+
+def test_change_warns_about_older_surveys_and_state_boundaries(comp):
+    notes = comp.compile(spec(show=["lfpr"], by=["state"], calc={"type": "change", "from": "1999-00"}))["notes"]
+    assert any("Employment-Unemployment Survey" in n for n in notes)
+    assert any("Telangana" in n for n in notes) and any("Jharkhand" in n for n in notes)
+    national = comp.compile(spec(show=["lfpr"], calc={"type": "change", "from": "2011-12"}))["notes"]
+    assert any("Employment-Unemployment Survey" in n for n in national)
+    assert not any("Telangana" in n for n in national)      # state notes only when states are used
+    recent = comp.compile(spec(show=["lfpr"], by=["state"], calc=CHANGE))["notes"]
+    assert not any("Employment-Unemployment" in n or "Telangana" in n for n in recent)
+
+
+def test_conditions_and_sort_use_the_change(comp):
+    out = comp.compile(spec(show=["lfpr"], by=["state"], calc=CHANGE, top=5,
+                            conditions=[{"measure": "lfpr", "op": "<", "value": 0}],
+                            sort={"field": "lfpr", "dir": "asc"}))
+    tail = out["sql"].split("FROM calc", 1)[1]
+    assert '"Labour force participation: change (points)" < 0' in tail
+    assert 'ORDER BY "Labour force participation: change (points)" ASC NULLS LAST' in tail
+    assert tail.rstrip().endswith("LIMIT 5")
+    assert "HAVING" not in out["sql"]
+
+
+# ------------------------------------------------------------ calculations: share of total
+SHARE = {"type": "share", "across": "management"}
+
+
+def test_share_is_a_window_over_the_other_categories(comp):
+    out = comp.compile(spec(show=["enrolment"], by=["state", "management"], calc=SHARE))
+    assert 'sum("Students enrolled") OVER (PARTITION BY "State")' in out["sql"]
+    assert [(c["id"], c.get("role")) for c in out["columns"]] == [
+        ("state", None), ("management", None), ("enrolment@value", "value"), ("enrolment", "share")]
+    assert "Share: each school management's % of the total within each state." in out["notes"]
+    alone = comp.compile(spec(show=["enrolment"], by=["management"], calc=SHARE))
+    assert "OVER ()" in alone["sql"]
+
+
+def test_share_across_defaults_to_the_first_category_that_adds_up(comp):
+    out = comp.compile(spec(show=["population"], by=["age_group", "sex"], calc={"type": "share"}))
+    assert out["calc"]["across"] == "sex"     # age bands overlap, so not age group
+    assert comp.compile(spec(show=["population"], by=["state", "sex"], calc={"type": "share"}))["calc"]["across"] == "state"
+
+
+def test_share_rules(comp):
+    assert "counts only" in comp.check(spec(show=["lfpr"], by=["state"], calc=SHARE))
+    assert "counts only" in comp.check(spec(show=["pupil_teacher_ratio"], by=["state"], calc=SHARE))
+    assert "overlap" in comp.check(spec(show=["population"], by=["age_group"], calc={"type": "share"}))
+    assert "overlap" in comp.check(spec(show=["population"], by=["age_group", "sex"], calc={"type": "share", "across": "age_group"}))
+    assert comp.check(spec(show=["population"], calc={"type": "share"})) is None   # incomplete, not wrong
+    with pytest.raises(SpecError, match="needs a category in 'by'"):
+        comp.compile(spec(show=["population"], calc={"type": "share"}))
+    avail = comp.availability(spec(show=["population"], calc={"type": "share"}))
+    assert avail["show"]["lfpr"] and avail["show"]["workers"] is None
+    assert avail["by"]["age_group"] and avail["by"]["state"] is None
+
+
+def test_picked_share_values_choose_rows_not_the_total(comp):
+    out = comp.compile(spec(show=["enrolment"], by=["state", "management"], calc=SHARE,
+                            filters={"management": ["Private Unaided"]}))
+    base = out["sql"].split("calc AS", 1)[0]
+    assert "Private Unaided" not in base and "management <> 'All'" in base
+    assert """WHERE "School management" IN ('Private Unaided')""" in out["sql"]
+    assert any("only the ones picked are shown" in n for n in out["notes"])
+
+
+def test_share_across_sources(comp):
+    out = comp.compile(spec(show=["enrolment", "population"], by=["region"], calc={"type": "share"}))
+    assert "FULL JOIN" in out["sql"] and out["sql"].count("OVER ()") == 2
+
+
+def test_calculation_availability(comp):
+    a = comp.availability(spec(show=["enrolment"], by=["management"]))["calc"]
+    assert a["change"] and a["share"] is None
+    a = comp.availability(spec(show=["unemployment_rate"], by=["year"]))["calc"]
+    assert a["change"] and a["share"]
+    with pytest.raises(SpecError, match="Unknown calculation"):
+        comp.compile(spec(show=["lfpr"], calc={"type": "ratio"}))

@@ -67,6 +67,13 @@
         <div class="slot-body" id="zone-for"></div>
       </div>
       <div class="controls">
+        <div class="calc" id="calc">
+          <label class="ctl">Calculate
+            <select id="calcType" aria-describedby="calcWhy"></select>
+          </label>
+          <span class="calc-opts" id="calcOpts"></span>
+          <span class="calc-why" id="calcWhy" hidden></span>
+        </div>
         <label class="ctl">Sort
           <select id="sortField"></select>
         </label>
@@ -102,7 +109,7 @@
         <div class="pane" data-pane="chart"><div class="chart-tools"><label class="ctl" id="chartMeasureWrap" hidden>Chart <select id="chartMeasure"></select></label>
           <label class="ctl" id="barColourWrap" hidden>Colours <select id="barColour">
             <option value="auto">Automatic</option><option value="category">By category</option>
-            <option value="value">By value (light to dark)</option><option value="single">One colour</option></select></label></div><div id="chart"></div></div>
+            <option value="value">By value (light to dark)</option><option value="single">One colour</option></select></label></div><div id="chart"></div><p class="chart-note" id="chartNote" hidden></p></div>
         <div class="pane" data-pane="table" hidden><div class="table-wrap" id="table"></div></div>
         <div class="pane" data-pane="sql" hidden>
           <p class="sql-help">The SQL this question runs. You can copy it into DuckDB.</p>

@@ -35,6 +35,13 @@ def _drop_example_measure(m):
     (_set(["rules", "cross_source", "dimensions", "state", "key"], "state_id"), "key state_id not found"),
     (_set(["rules", "condition_ops"], {"!=": "not equal to"}), "unsupported operators"),
     (_drop_example_measure, "fails"),
+    (_set(["rules", "calculations", "change", "default_from"], "1990-91"), "default_from '1990-91' is not a year"),
+    (_set(["rules", "calculations", "change", "notes"], [{"before": "2014", "text": "x"}]), "note 'before' '2014'"),
+    (_set(["rules", "calculations", "share", "label_template"], "Share"), "label_template needs {label}"),
+    (_set(["rules", "calculations", "ratio"], {"label": "Ratio", "description": "x"}), "unknown calculation 'ratio'"),
+    (_set(["measures", "lfpr", "additive"], True), "measure lfpr: marked additive"),
+    (_set(["map", "file"], "geo/missing.json"), "map: file geo/missing.json not found"),
+    (_set(["map", "object"], "districts"), "map: object 'districts' not found"),
 ])
 def test_broken_models_are_caught(model, con, mutate, expected):
     m = copy.deepcopy(model)

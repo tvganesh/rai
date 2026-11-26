@@ -43,6 +43,59 @@
         }
       },
       "year_note": "Labour data is from {plfs} and school data from {udise}; the sources have no year in common."
+    },
+    "calculations": {
+      "change": {
+        "label": "Change between years",
+        "description": "Compare two years: the value in each year and the change between them. Rates change in percentage points; counts change in %.",
+        "dimension": "year",
+        "default_from": "2017-18",
+        "change": {
+          "pct": {
+            "kind": "difference",
+            "unit": "points",
+            "label": "{label}: change (points)",
+            "phrase": "percentage points"
+          },
+          "ratio": {
+            "kind": "difference",
+            "unit": "",
+            "label": "{label}: change",
+            "phrase": ""
+          },
+          "count": {
+            "kind": "percent",
+            "unit": "%",
+            "label": "{label}: change (%)",
+            "phrase": "%"
+          }
+        },
+        "notes": [
+          {
+            "before": "2017-18",
+            "text": "Years before 2017-18 come from the older Employment-Unemployment Survey (EUS), which used a different method, so treat the change as approximate."
+          },
+          {
+            "before": "2017-18",
+            "dims": [
+              "state"
+            ],
+            "text": "Before 2017-18 Andhra Pradesh includes Telangana, so neither can be compared across that change."
+          },
+          {
+            "before": "2004-05",
+            "dims": [
+              "state"
+            ],
+            "text": "In 1999-00 Bihar, Madhya Pradesh and Uttar Pradesh include Jharkhand, Chhattisgarh and Uttarakhand."
+          }
+        ]
+      },
+      "share": {
+        "label": "Share of total",
+        "description": "Each row as a percentage of the total across one category, e.g. each school management's share of enrolment. Works for counts only.",
+        "label_template": "{label}: share (%)"
+      }
     }
   },
   "sources": {
@@ -171,7 +224,8 @@
       "default": "latest",
       "single_unless_by": true,
       "description": "Survey round (PLFS: July–June) or school year (UDISE+). Pick one year, or add Year to 'by' to compare years.",
-      "by_phrase": "year"
+      "by_phrase": "year",
+      "not_additive": "Different years can't be added into one total."
     },
     "sector": {
       "label": "Area",
@@ -269,7 +323,8 @@
         "15-59": "aged 15–59",
         "15-64": "aged 15–64",
         "All": "of all ages"
-      }
+      },
+      "not_additive": "Age bands overlap (15+ includes 15-29), so they can't be shares of one total."
     },
     "education": {
       "label": "Education",
@@ -411,7 +466,8 @@
       "format": "count",
       "sql": "sum(total_population)",
       "description": "Estimated population in the group.",
-      "phrase": "the population"
+      "phrase": "the population",
+      "additive": true
     },
     "labour_force": {
       "label": "Labour force",
@@ -420,7 +476,8 @@
       "format": "count",
       "sql": "sum(labour_force)",
       "description": "People working or looking for work.",
-      "phrase": "the labour force"
+      "phrase": "the labour force",
+      "additive": true
     },
     "workers": {
       "label": "Workers",
@@ -429,7 +486,8 @@
       "format": "count",
       "sql": "sum(work_force)",
       "description": "People in work.",
-      "phrase": "the number of workers"
+      "phrase": "the number of workers",
+      "additive": true
     },
     "unemployed": {
       "label": "Unemployed people",
@@ -438,7 +496,8 @@
       "format": "count",
       "sql": "sum(unemployed)",
       "description": "People looking for work but not working.",
-      "phrase": "the number of unemployed people"
+      "phrase": "the number of unemployed people",
+      "additive": true
     },
     "enrolment": {
       "label": "Students enrolled",
@@ -447,7 +506,8 @@
       "format": "count",
       "sql": "sum(enrolment_total)",
       "description": "Students enrolled in school, 2024-25.",
-      "phrase": "the number of students enrolled"
+      "phrase": "the number of students enrolled",
+      "additive": true
     },
     "teachers": {
       "label": "Teachers",
@@ -456,7 +516,8 @@
       "format": "count",
       "sql": "sum(teachers_total)",
       "description": "Teachers in school, 2024-25.",
-      "phrase": "the number of teachers"
+      "phrase": "the number of teachers",
+      "additive": true
     },
     "schools": {
       "label": "Schools",
@@ -465,7 +526,8 @@
       "format": "count",
       "sql": "sum(schools_total)",
       "description": "Number of schools, 2024-25.",
-      "phrase": "the number of schools"
+      "phrase": "the number of schools",
+      "additive": true
     },
     "pupil_teacher_ratio": {
       "label": "Pupil–teacher ratio",
@@ -499,6 +561,32 @@
         ],
         "filters": {},
         "conditions": []
+      }
+    },
+    {
+      "title": "How has women's participation changed since 2017-18?",
+      "spec": {
+        "show": [
+          "lfpr"
+        ],
+        "by": [
+          "state"
+        ],
+        "filters": {
+          "sex": [
+            "Female"
+          ]
+        },
+        "conditions": [],
+        "calc": {
+          "type": "change",
+          "from": "2017-18",
+          "to": "2023-24"
+        },
+        "sort": {
+          "field": "lfpr",
+          "dir": "desc"
+        }
       }
     },
     {
@@ -574,6 +662,23 @@
       }
     },
     {
+      "title": "Share of students in each type of school",
+      "spec": {
+        "show": [
+          "enrolment"
+        ],
+        "by": [
+          "management"
+        ],
+        "filters": {},
+        "conditions": [],
+        "calc": {
+          "type": "share",
+          "across": "management"
+        }
+      }
+    },
+    {
       "title": "Youth unemployment vs school capacity",
       "spec": {
         "show": [
@@ -623,5 +728,18 @@
         }
       }
     }
-  ]
+  ],
+  "map": {
+    "file": "geo/india_states.topo.json",
+    "object": "states",
+    "key": "state_code",
+    "table": "dim_state",
+    "name_column": "state_name",
+    "region_column": "region",
+    "dims": [
+      "state",
+      "region"
+    ],
+    "attribution": "State boundaries: DataMeet India community (CC BY 4.0), simplified."
+  }
 }
