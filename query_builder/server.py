@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local server for the RAI query builder prototype.
+"""Local server for the Responsible AI Question Builder prototype.
 
 Usage (from RAI/):  .venv/bin/python query_builder/server.py [--port 8765] [--no-browser]
 Then open the address it prints (http://127.0.0.1:8765, or the next free port).
@@ -157,7 +157,7 @@ def main():
     if srv is None:
         raise SystemExit(f"No free port between {args.port} and {args.port + 19}.")
     url = f"http://127.0.0.1:{port}"
-    print(f"RAI query builder running at {url}  (Ctrl+C to stop)", flush=True)
+    print(f"Responsible AI Question Builder running at {url}  (Ctrl+C to stop)", flush=True)
     if not args.no_browser:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
     try:

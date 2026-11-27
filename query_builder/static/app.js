@@ -1,4 +1,4 @@
-// RAI Question Builder — UI prototype.
+// Responsible AI Question Builder — UI prototype.
 // The page edits a small JSON "spec"; the Python server compiles it to SQL (compiler.py) and runs it.
 
 const $ = (s, el = document) => el.querySelector(s);

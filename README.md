@@ -7,7 +7,7 @@ with tools to understand, clean, query and explore them without writing SQL.
 |---|---|
 | `processed/` | The 7 source CSVs (pre-aggregated tables, about 562K rows). **Not in the repo**; add them locally (see below) |
 | `data_viewer/` | Profiles the CSVs and builds the data catalog page (columns, types, ER diagram, data-quality notes) |
-| `docs/` | The catalog as Markdown and as a standalone HTML page |
+| `docs/` | The catalog as Markdown and as a standalone HTML page, and [`Architecture_and_Design.md`](docs/Architecture_and_Design.md): how the Responsible AI Question Builder works, the design decisions, and the history of each change |
 | `warehouse/` | Cleans the CSVs (lowercase snake_case names, a State bridge table, 'All' totals) into DuckDB, with views, checks and sample queries |
 | `query_builder/` | Drag-and-drop question builder prototype: browser UI, semantic model, JSON-to-SQL compiler, local server |
 

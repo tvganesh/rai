@@ -1,4 +1,4 @@
-# RAI Question Builder (prototype)
+# Responsible AI Question Builder (prototype)
 
 A drag-and-drop way to ask questions of the RAI data without writing SQL.
 It runs in your browser, with a small Python server on your laptop.
@@ -117,7 +117,7 @@ Each result lists the defaults it used as notes under the title.
 
 ```sh
 .venv/bin/python query_builder/model_check.py   # check semantic_model.json against the data
-.venv/bin/python -m pytest                       # 115 tests (75 run without the data)
+.venv/bin/python -m pytest                       # 124 tests (80 run without the data)
 ```
 
 The server runs the model check at startup and won't start if the model has errors: a formula that
@@ -209,5 +209,4 @@ state has a shape. Attribution is shown under the map, as CC BY 4.0 requires.
 
 - Change over more than two years at once (use Year in "by" for a trend)
 - Saved questions have no owners or permissions: anyone using the server can delete any of them
-- Typing a question in plain English
 - Deployment: the server only listens on your own machine (127.0.0.1) and has no login
