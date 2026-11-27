@@ -241,12 +241,12 @@ function renderControls() {
     ["bar", "Bar", dims.length >= 1],
     ["line", "Line", dims.includes("year")],
     ["scatter", "Scatter", spec.show.length >= 2 && dims.length >= 1],
-    ["map", "Map", !!MODEL.map && eff.length === 1 && MODEL.map.dims.includes(eff[0])],
+    ["map", "Map", mapPossible(eff)],
   ];
   if (!types.find(t => t[0] === display)?.[2]) display = "auto";
   $("#display").innerHTML = types.map(([id, label, ok]) =>
     `<button type="button" data-display="${id}" aria-pressed="${display === id}" ${ok ? "" : "disabled"}
-      ${id === "map" && !ok ? `title="${esc(`Put State or Region in 'by' (and nothing else that splits the rows) to show a map.`)}"` : ""}>${label}</button>`).join("");
+      ${id === "map" && !ok ? `title="${esc(`Put State or Region in 'by' to show a map. One more category with up to ${MAX_MAPS()} values (such as Sex) gives one map per value.`)}"` : ""}>${label}</button>`).join("");
 
   $("#undoBtn").disabled = !past.length;
   $("#redoBtn").disabled = !future.length;
@@ -742,19 +742,35 @@ function css(name) { return getComputedStyle(document.documentElement).getProper
 /* The numbers a chart is about: the calculated column of a calculation (change, share), not the values
    it was worked out from (which stay in the table and can still be picked under "Chart"). */
 const primaryOf = out => out.columns.filter(c => c.kind === "measure" && (!c.role || c.role === "change" || c.role === "share"));
-/* The category a map can show: the only one that splits the rows, if it's State or Region. */
-function mapDim(out) {
+/* Maps: State or Region splits the rows, plus at most one other category with a few values, which gives one
+   map per value (side by side, on one colour scale). */
+const MAX_MAPS = () => MODEL.map?.max_maps || 6;
+function valuesCount(d, s = spec) {
+  if ((s.filters[d] || []).length) return s.filters[d].length;
+  const srcs = sourcesOf(s).length ? sourcesOf(s) : D[d].sources;
+  return new Set(srcs.flatMap(x => VALUES[d][x] || [])).size;
+}
+function mapPossible(eff) {
+  if (!MODEL.map) return false;
+  const geos = eff.filter(d => MODEL.map.dims.includes(d)), other = eff.filter(d => !MODEL.map.dims.includes(d));
+  return geos.length === 1 && other.length <= 1 && (!other.length || valuesCount(other[0]) <= MAX_MAPS());
+}
+function mapLayout(out) {
   if (!MODEL.map) return null;
-  const dims = out.columns.map((c, i) => ({ c, i })).filter(x => x.c.kind === "dim");
-  const varying = dims.filter(x => new Set(out.rows.map(r => r[x.i])).size > 1);
+  const dims = out.columns.filter(c => c.kind === "dim");
+  const distinct = c => new Set(out.rows.map(r => r[out.columns.indexOf(c)])).size;
+  const varying = dims.filter(c => distinct(c) > 1);
   const cand = varying.length ? varying : dims;
-  return cand.length === 1 && MODEL.map.dims.includes(cand[0].c.id) ? cand[0].c : null;
+  const geos = cand.filter(c => MODEL.map.dims.includes(c.id)), other = cand.filter(c => !MODEL.map.dims.includes(c.id));
+  if (geos.length !== 1 || other.length > 1) return null;
+  if (other.length && distinct(other[0]) > MAX_MAPS()) return null;
+  return { geo: geos[0], facet: other[0] || null };
 }
 function chartKind(out) {
   const dims = out.columns.filter(c => c.kind === "dim").map(c => c.id);
   const nm = primaryOf(out).length;
   if (!dims.length) return "kpi";
-  if (display === "map" && mapDim(out)) return "map";
+  if (display === "map" && mapLayout(out)) return "map";
   if (display === "line" && dims.includes("year")) return "line";
   if (display === "scatter" && nm >= 2) return "scatter";
   if (display === "bar") return "bar";
@@ -918,31 +934,47 @@ function divergingScale(nums) {
   return { domain: [-M, 0, M], range: [css("--div-neg"), css("--div-mid"), css("--div-pos")], interpolate: "lab" };
 }
 function renderMap(out, m, el, config) {
-  const geo = mapDim(out);
-  const gi = out.columns.indexOf(geo), mi = out.columns.indexOf(m);
+  const { geo, facet } = mapLayout(out);
+  const gi = out.columns.indexOf(geo), mi = out.columns.indexOf(m), fi = facet ? out.columns.indexOf(facet) : -1;
   const nameToCode = {}, regionCodes = {};
   for (const st of MAP_STATES) {
     for (const n of st.names) nameToCode[n] = st.code;
     (regionCodes[st.region] ||= []).push(st.code);
   }
-  const per = {};
-  for (const r of out.rows) {
-    const codes = geo.id === "region" ? (regionCodes[r[gi]] || []) : [nameToCode[r[gi]]].filter(c => c != null);
-    for (const code of codes) (per[code] ||= []).push({ label: vlabel(geo.id, r[gi]), v: r[mi] });
-  }
   const show = v => (v == null ? "no data" : fmt(m, v) + unitText(m));
-  const rows = MAP_STATES.map(st => {
-    const e = per[st.code] || [];
-    return { code: st.code, state: st.name, region: st.region, v: e.length === 1 ? e[0].v : null,
-      shown: !e.length ? "No data" : e.length === 1 ? show(e[0].v) : e.map(x => `${x.label}: ${show(x.v)}`).join(" · ") };
+  // one panel per value of the second category (in its usual order), or a single map
+  let panelVals = [null];
+  if (facet) {
+    const present = new Set(out.rows.map(r => r[fi]));
+    const order = D[facet.id].order || [];
+    panelVals = [...present].sort((a, b) => ((order.indexOf(a) + 1) || 1e9) - ((order.indexOf(b) + 1) || 1e9));
+  }
+  const panels = panelVals.map(pv => {
+    const per = {};
+    for (const r of out.rows) {
+      if (facet && r[fi] !== pv) continue;
+      const codes = geo.id === "region" ? (regionCodes[r[gi]] || []) : [nameToCode[r[gi]]].filter(c => c != null);
+      for (const code of codes) (per[code] ||= []).push({ label: vlabel(geo.id, r[gi]), v: r[mi] });
+    }
+    const rows = MAP_STATES.map(st => {
+      const e = per[st.code] || [];
+      return { code: st.code, state: st.name, region: st.region, v: e.length === 1 ? e[0].v : null,
+        shown: !e.length ? "No data" : e.length === 1 ? show(e[0].v) : e.map(x => `${x.label}: ${show(x.v)}`).join(" · ") };
+    });
+    return { title: facet ? vlabel(facet.id, pv) : null, per, rows };
   });
-  const scale = m.role === "change" ? divergingScale(rows.map(r => r.v)) : { zero: false, range: [css("--seq-lo"), css("--seq-hi")], interpolate: "lab" };
+
+  // one colour scale for every panel, so the same colour means the same value on each map
+  const nums = panels.flatMap(p => p.rows.map(r => r.v)).filter(v => v != null);
+  const scale = m.role === "change" ? divergingScale(nums)
+    : { zero: false, domain: nums.length ? [Math.min(...nums), Math.max(...nums)] : undefined,
+        range: [css("--seq-lo"), css("--seq-hi")], interpolate: "lab" };
   const tooltip = [{ field: "state", title: "State" }, ...(geo.id === "region" ? [{ field: "region", title: "Region" }] : []),
-    { field: "shown", title: m.label }];
-  const width = el.clientWidth || 600;
-  const vl = {
-    $schema: "https://vega.github.io/schema/vega-lite/v5.json",
-    width: "container", height: Math.round(Math.min(680, Math.max(380, width * 1.05))),
+    { field: "shown", title: facet ? `${m.label}` : m.label }];
+  const legend = { orient: facet ? "bottom" : "bottom-left", direction: facet ? "horizontal" : "vertical",
+    gradientLength: facet ? 220 : 150, titleLimit: 280,
+    labelExpr: `${m.role === "change" ? "(datum.value > 0 ? '+' : '') + " : ""}format(datum.value, '${m.format === "count" ? "~s" : ",.1f"}')` };
+  const mapOf = rows => ({
     data: { url: MODEL.map.file, format: { type: "topojson", feature: MODEL.map.object } },
     transform: [{ lookup: `properties.${MODEL.map.key}`, from: { data: { values: rows }, key: "code", fields: ["state", "region", "v", "shown"] } }],
     projection: { type: "mercator" },
@@ -950,22 +982,42 @@ function renderMap(out, m, el, config) {
       { mark: { type: "geoshape", fill: css("--surface"), stroke: css("--line-strong"), strokeWidth: 0.8, strokeDash: [3, 2] }, encoding: { tooltip } },
       { transform: [{ filter: "datum.v != null" }],
         mark: { type: "geoshape", stroke: css("--surface"), strokeWidth: 0.8 },
-        encoding: {
-          color: { field: "v", type: "quantitative", title: m.label, scale,
-            legend: { orient: "bottom-left", direction: "vertical", gradientLength: 150, titleLimit: 280,
-              labelExpr: `${m.role === "change" ? "(datum.value > 0 ? '+' : '') + " : ""}format(datum.value, '${m.format === "count" ? "~s" : ",.1f"}')` } },
-          tooltip,
-        } },
+        encoding: { color: { field: "v", type: "quantitative", title: m.label, scale, legend }, tooltip } },
     ],
-    config, padding: { left: 4, right: 4, top: 8, bottom: 4 },
-  };
+  });
+  const width = el.clientWidth || 600;
+  let vl;
+  if (!facet) {
+    vl = { width: "container", height: Math.round(Math.min(680, Math.max(380, width * 1.05))), ...mapOf(panels[0].rows) };
+  } else {
+    const n = panels.length, gap = 20;
+    const cols = Math.max(1, Math.min(n === 4 ? 2 : n, 3, Math.floor((width + gap) / (240 + gap))));
+    const w = Math.floor((width - 8 - (cols - 1) * gap) / cols);
+    vl = {
+      columns: cols, spacing: gap,
+      concat: panels.map(p => ({ width: w, height: Math.round(w * 1.05), title: p.title, ...mapOf(p.rows) })),
+      resolve: { scale: { color: "shared" }, legend: { color: "shared" } },
+    };
+    config = { ...config, title: { anchor: "start", fontSize: 13, fontWeight: 600, color: css("--ink"), offset: 4 } };
+  }
+  vl = { $schema: "https://vega.github.io/schema/vega-lite/v5.json", ...vl, config, padding: { left: 4, right: 4, top: 8, bottom: 4 } };
   embed(el, vl, "Map");
 
-  const none = rows.filter(r => r.shown === "No data").map(r => r.state);
-  const split = rows.filter(r => (per[r.code] || []).length > 1).map(r => r.state);
+  // notes under the map: states with no figure (with the reason, where the model gives one), and split codes
+  const source = (MS[String(m.id).split("@")[0]] || {}).source;
+  const missing = MAP_STATES.filter(st => panels.some(p => !(p.per[st.code] || []).length));
+  const explained = (MODEL.map.no_data_notes || []).filter(n => (!n.sources || n.sources.includes(source)) &&
+    missing.some(st => st.code === n.state_code));
+  const plain = missing.filter(st => !explained.some(n => n.state_code === st.code));
+  const onAll = st => panels.every(p => !(p.per[st.code] || []).length);
+  const none = plain.filter(onAll).map(st => st.name), some = plain.filter(st => !onAll(st)).map(st => st.name);
+  const split = MAP_STATES.filter(st => panels.some(p => (p.per[st.code] || []).length > 1)).map(st => st.name);
+  const names = a => (a.length <= 4 ? joinWords(a) : `${a.length} states and UTs`);
   const bits = [];
-  if (none.length) bits.push(`Dashed outline: no figure${spec.top ? ` (only the top ${spec.top} are shown)` : ""}` +
-    (none.length <= 4 ? ` for ${joinWords(none)}.` : ` for ${none.length} states and UTs.`));
+  if (facet) bits.push(`One map per ${D[facet.id].by_phrase}, on the same colour scale.`);
+  if (missing.length) bits.push("Dashed outline: no figure" + (spec.top ? ` (only the top ${spec.top} are shown)` : "") +
+    (none.length ? ` for ${names(none)}` : "") + (some.length ? `${none.length ? "; " : " "}on some maps for ${names(some)}` : "") + ".");
+  for (const n of explained) bits.push(n.text);
   if (split.length) bits.push(`${joinWords(split)} has two figures in the labour data (hover to see both), so it isn't coloured.`);
   bits.push(MODEL.map.attribution);
   $("#chartNote").textContent = bits.join(" ");
@@ -1109,15 +1161,15 @@ function openSavedList(anchor) {
   placePopover(anchor);
 }
 
-/* ------------------------------------------------------------------ plain-English questions (Claude) */
-/* The server asks Claude to fill in the slots (ask.py); the result is an ordinary spec, shown in the builder
+/* ------------------------------------------------------------------ plain-English questions */
+/* The server asks a language model (local Gemma through Ollama, or Claude) to fill in the slots (ask.py); the result is an ordinary spec, shown in the builder
    so it can be checked and changed like any other question. */
-async function askClaude(text) {
+async function askModel(text) {
   const note = $("#askNote"), btn = $("#askBtn");
   const say = (msg, cls = "") => { note.hidden = !msg; note.className = "ask-note " + cls; note.textContent = msg; };
   if (!text.trim()) return;
   btn.disabled = true; btn.textContent = "Asking…";
-  say("Claude is reading your question…", "busy");
+  say(`${ASK.name || "The model"} is reading your question…`, "busy");
   try {
     const r = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
     const out = await r.json();
@@ -1262,7 +1314,7 @@ function wire() {
   $("#saveBtn").addEventListener("click", e => openSaveDialog(e.currentTarget));
   $("#savedBtn").addEventListener("click", e => openSavedList(e.currentTarget));
   $("#savedGrid").addEventListener("click", e => { const b = e.target.closest("[data-saved]"); if (b) openSaved(b.dataset.saved); });
-  $("#askForm").addEventListener("submit", e => { e.preventDefault(); askClaude($("#askText").value); });
+  $("#askForm").addEventListener("submit", e => { e.preventDefault(); askModel($("#askText").value); });
   window.addEventListener("hashchange", () => { readHash(); render(); scheduleRun(); });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => last && renderChart(last));
   window.addEventListener("resize", () => { clearTimeout(wire.r); wire.r = setTimeout(() => last && renderChart(last), 150); });

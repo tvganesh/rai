@@ -12,12 +12,12 @@ Endpoints:
   POST /api/saved   {title, spec, display} -> the saved question
   DELETE /api/saved/<id>
   POST /api/ask     {text} -> {spec, display, note, problem}: a plain-English question turned into a spec
-                    by Claude (see ask.py); needs the Anthropic SDK and an API key
+                    by a local model through Ollama, or Claude (see ask.py)
 Everything else is served from ./static.
 """
 import argparse, json, os, sys, threading, time, webbrowser
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
-from ask import AskError, Asker, sdk_status
+from ask import AskError, Asker, provider_status
 from compiler import Compiler, SpecError, discover_values, load_model, map_lookup
 from model_check import check_model, open_db
 from saved import SavedError, SavedStore
@@ -41,12 +41,15 @@ class App:
         self.compiler = Compiler(self.model, self.values, self.latest)
         self.map_states = map_lookup(self.con, self.model)
         self.saved = SavedStore(self.compiler)
-        self.ask_problem = sdk_status()
+        self.ask_problem = provider_status()
         self.asker = None if self.ask_problem else Asker(self.model, self.values, self.latest, self.compiler)
+        if self.asker:
+            print(f"  Plain-English questions: {self.asker.backend.name} ({self.asker.backend.model})", flush=True)
 
     def model_payload(self):
         return dict(model=self.model, values=self.values, latest_year=self.latest, map_states=self.map_states,
-                    ask=dict(enabled=self.asker is not None, reason=self.ask_problem))
+                    ask=dict(enabled=self.asker is not None, reason=self.ask_problem,
+                             name=self.asker.name if self.asker else None))
 
     def query(self, spec):
         available = self.compiler.availability(spec)
@@ -119,7 +122,7 @@ class Handler(SimpleHTTPRequestHandler):
             except (AskError, ValueError) as e:
                 return self.send_json({"error": str(e)}, 400)
             except Exception as e:   # show the problem in the UI instead of failing silently
-                return self.send_json({"error": f"Asking Claude failed: {e}"}, 500)
+                return self.send_json({"error": f"Asking {self.app.asker.name} failed: {e}"}, 500)
         if self.path != "/api/query":
             return self.send_json({"error": "Not found"}, 404)
         spec = {}

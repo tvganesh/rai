@@ -42,6 +42,10 @@ def _drop_example_measure(m):
     (_set(["measures", "lfpr", "additive"], True), "measure lfpr: marked additive"),
     (_set(["map", "file"], "geo/missing.json"), "map: file geo/missing.json not found"),
     (_set(["map", "object"], "districts"), "map: object 'districts' not found"),
+    (_set(["map", "max_maps"], 1), "map: max_maps must be a whole number"),
+    (_set(["map", "no_data_notes"], [{"state_code": 99, "text": "x"}]), "map: no_data_notes[0] has unknown state_code 99"),
+    (_set(["map", "no_data_notes"], [{"state_code": 37, "sources": ["nss"], "text": "x"}]), "unknown source 'nss'"),
+    (_set(["map", "no_data_notes"], [{"state_code": 37}]), "map: no_data_notes[0] needs a text"),
 ])
 def test_broken_models_are_caught(model, con, mutate, expected):
     m = copy.deepcopy(model)

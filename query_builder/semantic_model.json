@@ -796,6 +796,14 @@
       "state",
       "region"
     ],
-    "attribution": "State boundaries: DataMeet India community (CC BY 4.0), simplified."
+    "attribution": "State boundaries: DataMeet India community (CC BY 4.0), simplified.",
+    "max_maps": 6,
+    "no_data_notes": [
+      {
+        "state_code": 37,
+        "sources": ["plfs"],
+        "text": "Ladakh: the labour survey data has no separate figure (it was part of Jammu & Kashmir until 2019)."
+      }
+    ]
   }
 }

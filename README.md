@@ -36,8 +36,9 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 Open `docs/RAI_Data_Catalog.html` in a browser for the data catalog.
 
-Optional, to type questions in plain English: `.venv/bin/pip install -r requirements-ai.txt` and set
-`ANTHROPIC_API_KEY` before starting the server (see `query_builder/README.md`).
+Optional, to type questions in plain English: install [Ollama](https://ollama.com) and run
+`ollama pull gemma4:26b`. It runs on your machine, with no API key. Claude can be used instead
+(see `query_builder/README.md`).
 
 Tests: `.venv/bin/pip install -r requirements-dev.txt` once, then `.venv/bin/python -m pytest`.
 Each folder's README has the details.

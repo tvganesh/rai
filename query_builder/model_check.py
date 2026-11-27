@@ -248,6 +248,20 @@ def check_model(model, con):
         for d in mp.get("dims", []):
             if d not in dims:
                 err(f"map: unknown dimension {d!r}")
+        mm = mp.get("max_maps", 6)
+        if not isinstance(mm, int) or isinstance(mm, bool) or not 2 <= mm <= 12:
+            err(f"map: max_maps must be a whole number from 2 to 12, not {mm!r}")
+        state_codes = {r[0] for r in con.execute(f"SELECT {mp['key']} FROM {mp['table']}").fetchall()} \
+            if mp.get("table") in tables and mp.get("key") in cols.get(mp["table"], set()) else set()
+        for i, n in enumerate(mp.get("no_data_notes", [])):
+            if not isinstance(n, dict) or not str(n.get("text", "")).strip():
+                err(f"map: no_data_notes[{i}] needs a text")
+                continue
+            if state_codes and n.get("state_code") not in state_codes:
+                err(f"map: no_data_notes[{i}] has unknown {mp.get('key')} {n.get('state_code')!r}")
+            for src in n.get("sources", []):
+                if src not in model["sources"]:
+                    err(f"map: no_data_notes[{i}] has unknown source {src!r}")
 
     # examples compile and return rows (only if the model itself is sound)
     if not errors:

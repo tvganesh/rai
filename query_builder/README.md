@@ -13,12 +13,21 @@ cd RAI
 Your browser opens at http://127.0.0.1:8765. If that port is busy, the server uses the next free one
 and prints the address. Stop it with Ctrl+C.
 
-To type questions in plain English (optional), install the Anthropic SDK once and give the server an API key:
+To type questions in plain English (optional), the server uses a local model through
+[Ollama](https://ollama.com), Gemma 4 by default. It's free, works offline, and nothing leaves your machine.
+Install Ollama, then once:
+
+```sh
+ollama pull gemma4:26b           # about 18 GB
+.venv/bin/python query_builder/server.py
+```
+
+To use Claude instead, install the Anthropic SDK and give the server an API key:
 
 ```sh
 .venv/bin/pip install -r requirements-ai.txt
 export ANTHROPIC_API_KEY=...     # or run `ant auth login`
-.venv/bin/python query_builder/server.py
+RAI_ASK_PROVIDER=claude .venv/bin/python query_builder/server.py
 ```
 
 The first time only (or after rebuilding `warehouse/rai.duckdb`), export the data the app reads:
@@ -36,10 +45,11 @@ The first time only (or after rebuilding `warehouse/rai.duckdb`), export the dat
 | **for** | categories or numbers | a category becomes a filter (pick values); a number becomes a condition such as "more than 10" |
 
 - **Ask in plain English** (top of the builder): type a question such as *"youth unemployment by region,
-  women vs men"* and press Ask. Claude fills in the slots below, and the question is then built and checked
-  exactly like a dragged one, so you can see and change every part of it. Claude never writes SQL: it can only
-  pick fields and values from `semantic_model.json`, and the compiler checks what it picks. If the compiler
-  rejects it, Claude is told why and gets one chance to fix it. A note under the box says what it assumed.
+  women vs men"* and press Ask. The model (Gemma, or Claude) fills in the slots below, and the question is
+  then built and checked exactly like a dragged one, so you can see and change every part of it. The model
+  never writes SQL: it can only pick fields and values from `semantic_model.json`, and the compiler checks
+  what it picks. If the compiler rejects it, the model is told why and gets one chance to fix it. A note under
+  the box says what it assumed.
 - Click a field to add it to the obvious slot, or drag it. **+ Add** does the same from the keyboard.
 - Click a chip to change its values; × removes it. Drag a chip from "by" to "for" to turn it into a filter.
 - **Your question** at the top writes out what you've built in plain English, e.g. *"What was the
@@ -61,9 +71,12 @@ The first time only (or after rebuilding `warehouse/rai.duckdb`), export the dat
     values (e.g. only Private Unaided) chooses which rows to show; the shares are still of the full total.
     Counts only, and not across Age group (the bands overlap) or Year.
   - A condition then applies to the calculated number, e.g. "change more than 2 points" or "share at least 20%".
-- **Map** (chart type) colours India's states by the number when State or Region is the only category that
-  splits the rows. With Region, each state takes its region's value. A change uses the blue–red scale.
-  States with no figure have a dashed outline. Hover a state for its value.
+- **Map** (chart type) colours India's states by the number when State or Region splits the rows. With
+  Region, each state takes its region's value. A change uses the blue–red scale. One more category with up
+  to 6 values (`map.max_maps`), such as Sex, Area or Education, gives one map per value, side by side and on
+  the same colour scale so colours compare across maps. With Year, pick up to 6 years. States with no figure
+  have a dashed outline; the note under the map says why where the model knows (`map.no_data_notes`: Ladakh
+  has no separate figure in the labour data). Hover a state for its value.
 - Sort, Show top N and the chart type are under the slots. Results update immediately.
 - Bar charts are coloured by category when there are 8 bars or fewer (a category with 8 or fewer values,
   like school management, keeps the same colour per value), and light-to-dark by value when there are
@@ -115,7 +128,7 @@ fails, a column or value that doesn't exist, a default or display order that doe
 - `tests/test_golden.py` checks that compiled questions match the published figures and the
   hand-written `warehouse/sample_queries.sql`.
 - `tests/test_saved.py` covers the saved-question library; `tests/test_ask.py` covers plain-English questions
-  with a stand-in for the Claude API (no network, no key, no SDK needed).
+  with stand-ins for Ollama and the Claude API (no network, no model, no key, no SDK needed).
 
 GitHub Actions (`.github/workflows/tests.yml`) runs the tests on every push. The CSVs aren't in the
 repository, so the data tests are skipped there; run the full suite locally.
@@ -129,7 +142,7 @@ repository, so the data tests are skipped there; run the full suite locally.
 | `compiler.py` | Turns the question spec (JSON) into SQL using the model. `check()` is the one place that decides which fields can be combined; the page asks the server instead of repeating the rules |
 | `server.py` | Local web server: `/api/model`, `/api/query`, `/api/saved`, `/api/ask`, and the static files |
 | `saved.py` | The saved-question library (`saved_questions.json`, written atomically) |
-| `ask.py` | Plain-English questions: builds the prompt and JSON schema from the model, calls Claude, checks the answer with the compiler |
+| `ask.py` | Plain-English questions: builds the prompt and JSON schema from the model, calls the model (Ollama or Claude), checks the answer with the compiler |
 | `export_data.py` | Writes `data/*.parquet` from `warehouse/rai.duckdb` |
 | `static/` | The UI (`index.html`, `app.js`, `app.css`) and the chart libraries (Vega-Lite), stored locally so it works offline |
 | `static/geo/india_states.topo.json` | State boundaries for the map (36 states and UTs, keyed by `state_code`). From the [DataMeet India community](https://github.com/datameet/maps) `States/Admin2` (CC BY 4.0), simplified to 2% with mapshaper; see below |
@@ -144,21 +157,40 @@ A question is stored as JSON, for example:
 With a calculation: `"calc": {"type": "change", "from": "2017-18", "to": "2023-24"}` or
 `"calc": {"type": "share", "across": "management"}`.
 
-### Plain-English questions: what is sent, and settings
+### Plain-English questions: models, what is sent, and settings
 
-When you press Ask, the server sends the Anthropic API the question you typed, plus the field list from
-`semantic_model.json` (names, descriptions, allowed values) and the example questions. **No data rows are
-sent.** The field list is the same on every request, so it's cached. Each question is one or two requests.
+The model receives the question you typed, plus the field list from `semantic_model.json` (names,
+descriptions, allowed values) and the example questions. **No data rows are sent.** Each question is one
+request, or two when the compiler rejects the first answer.
+
+- **Ollama (default).** Everything stays on your machine. The answer is constrained to the same JSON schema,
+  at temperature 0 and with thinking off. The first question after a while loads the model into memory
+  (10-20 s); after that, about 2 s per question on an M3 Max. The model stays loaded for 30 minutes.
+- **Claude.** The question and field list go to the Anthropic API. The field list is cached between
+  requests. If a request is declined by Claude's safety checks, the API retries it on Anthropic's
+  recommended fallback model (`fallbacks: "default"`).
 
 | Setting | Default | |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | none | or a profile from `ant auth login` |
-| `RAI_ASK_MODEL` | `claude-opus-5-5` | |
-| `RAI_ASK_EFFORT` | `low` | filling in slots is a simple task; raise to `medium` if it misreads questions |
+| `RAI_ASK_PROVIDER` | `ollama` | or `claude` |
+| `RAI_ASK_MODEL` | `gemma4:26b` (Ollama), `claude-opus-5-5` (Claude) | any model in `ollama list` works, if it handles JSON output well |
+| `RAI_OLLAMA_URL` | `http://127.0.0.1:11434` | |
+| `ANTHROPIC_API_KEY` | none | Claude only; or a profile from `ant auth login` |
+| `RAI_ASK_EFFORT` | `low` | Claude only |
 
-If a request is declined by Claude's safety checks, the API retries it on Anthropic's recommended fallback
-model (`fallbacks: "default"`). Without the SDK or a key, the Ask box explains what's missing and the rest
-of the app works as before.
+How the Gemma models did on 28 test questions (20 used while writing the prompt, 8 new ones), on an M3 Max
+with 64 GB:
+
+| Model | Correct | Time per question |
+|---|---|---|
+| `gemma4:26b` (default) | 28 / 28 | about 2 s |
+| `gemma4:31b` | 19 / 20 (before the last prompt fix) | about 13 s |
+
+The 26b model is a mixture of experts, so it is much faster than the 31b, and it was at least as accurate. To score
+a model yourself, e.g. after editing the prompt or the model: `.venv/bin/python query_builder/tools/eval_ask.py gemma4:26b`.
+
+If Ollama isn't running, or the model isn't pulled, the Ask box says so and the rest of the app works as
+before. The same goes for Claude without the SDK or a key.
 
 ### The map file
 

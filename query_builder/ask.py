@@ -1,22 +1,28 @@
-"""Turn a plain-English question into a question spec, using Claude.
+"""Turn a plain-English question into a question spec, using a language model.
 
-Claude never writes SQL. It fills in the same slots as the drag-and-drop (Show, by, filters, conditions,
+The model never writes SQL. It fills in the same slots as the drag-and-drop (Show, by, filters, conditions,
 sort, top, calculation, chart), constrained by a JSON schema built from semantic_model.json, so it can only
 pick fields and values that exist. The spec then goes through the same Compiler.check() as everything else;
-if the compiler rejects it, Claude gets the reason and one chance to fix it.
+if the compiler rejects it, the model gets the reason and one chance to fix it.
 
-What is sent to the Anthropic API: the question typed, plus the field list (names, descriptions, allowed
-values) and the example questions from semantic_model.json. No data rows are sent.
+Two backends, chosen with RAI_ASK_PROVIDER:
+  ollama (default)  a local model served by Ollama (https://ollama.com), e.g. Gemma. Free, works offline,
+                    and nothing leaves this machine. Needs Ollama running and the model pulled.
+  claude            Claude through the Anthropic API. Needs the Anthropic SDK (requirements-ai.txt) and
+                    credentials: ANTHROPIC_API_KEY, or a profile from `ant auth login`. The question and the
+                    field list (names, descriptions, allowed values, example questions) are sent; no data rows.
 
-Needs the Anthropic SDK (requirements-ai.txt) and credentials: ANTHROPIC_API_KEY, or a profile from
-`ant auth login`. Settings: RAI_ASK_MODEL (default claude-opus-5-5), RAI_ASK_EFFORT (default low).
+Settings: RAI_ASK_PROVIDER, RAI_ASK_MODEL (default gemma4:26b for ollama, claude-opus-5-5 for claude),
+RAI_ASK_EFFORT (claude only, default low), RAI_OLLAMA_URL (default http://127.0.0.1:11434).
 """
-import json, os
+import json, os, urllib.error, urllib.request
 
 from compiler import SpecError
 
-MODEL = os.environ.get("RAI_ASK_MODEL", "claude-opus-5-5")
+PROVIDER = os.environ.get("RAI_ASK_PROVIDER", "ollama").strip().lower()
+DEFAULT_MODELS = {"ollama": "gemma4:26b", "claude": "claude-opus-5-5"}
 EFFORT = os.environ.get("RAI_ASK_EFFORT", "low")
+OLLAMA_URL = os.environ.get("RAI_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 MAX_QUESTION = 500
 DISPLAYS = ["auto", "bar", "line", "scatter", "map"]
 SETUP = ("Claude isn't set up on this server. Set ANTHROPIC_API_KEY (or run `ant auth login`) "
@@ -27,16 +33,22 @@ class AskError(Exception):
     pass
 
 
-def sdk_status():
-    """None if the Anthropic SDK is installed, else how to install it."""
-    try:
-        import anthropic  # noqa: F401
+def provider_status(provider=None):
+    """None if this provider can be used, else what to do about it. (Ollama itself is checked per question,
+    so starting it after the server is fine.)"""
+    provider = provider or PROVIDER
+    if provider == "ollama":
         return None
-    except ImportError:
-        return "Install the Anthropic SDK to type questions: .venv/bin/pip install -r requirements-ai.txt"
+    if provider == "claude":
+        try:
+            import anthropic  # noqa: F401
+            return None
+        except ImportError:
+            return "Install the Anthropic SDK to type questions: .venv/bin/pip install -r requirements-ai.txt"
+    return f"Unknown RAI_ASK_PROVIDER {provider!r}: use ollama or claude."
 
 
-# ------------------------------------------------------------ what Claude may answer with
+# ------------------------------------------------------------ what the model may answer with
 def build_schema(model):
     meas, dims = list(model["measures"]), list(model["dimensions"])
     obj = lambda props: {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
@@ -83,7 +95,9 @@ def build_system_prompt(model, values, latest):
         "- sort_by / sort_direction / top: ordering and 'top N'. 'Highest' or 'most' means desc.",
         "- calculation: 'change' compares two years (labour data only; rates change in points, counts in %); "
         "'share' gives each row as a % of the total across one category in 'by' (counts only, not across age "
-        "group or year). With a calculation, conditions and sorting apply to the calculated number.",
+        "group or year). For 'share of private schools in each state', put both State and School management in "
+        "'by', share across School management, and filter School management to the value asked about. With a "
+        "calculation, conditions and sorting apply to the calculated number.",
         "- chart: 'map' when the question is about places (by State or Region); 'line' for trends over years; "
         "otherwise 'auto'.",
         "",
@@ -120,7 +134,7 @@ def build_system_prompt(model, values, latest):
 
 
 def to_spec(out):
-    """Claude's structured answer -> the spec the compiler takes, plus the chart type and note."""
+    """The model's structured answer -> the spec the compiler takes, plus the chart type and note."""
     filters = {}
     for f in out.get("filters", []):
         if f.get("values"):
@@ -141,16 +155,24 @@ def to_spec(out):
                         **({"to": c["to_year"]} if c.get("to_year") else {})}
     elif c.get("type") == "share":
         spec["calc"] = {"type": "share", **({"across": c["across"]} if c.get("across") else {})}
+        # "share of private schools in each state": the total is shared across management, so management must
+        # be in 'by' (a filter on it then picks the rows shown). Left only as a filter, the compiler would
+        # quietly share across another category and answer a different question.
+        if c.get("across") and c["across"] not in spec["by"]:
+            spec["by"].append(c["across"])
     display = out.get("chart") if out.get("chart") in DISPLAYS else "auto"
     return spec, display, (out.get("note") or "").strip()
 
 
-# ------------------------------------------------------------ the call
-class Asker:
-    def __init__(self, model, values, latest, compiler, client=None):
-        self.compiler = compiler
-        self.schema = build_schema(model)
-        self.system = build_system_prompt(model, values, latest)   # stable text, so it caches across questions
+# ------------------------------------------------------------ backends
+# Each backend sends (system prompt, JSON schema, messages) and returns (text, stop, assistant_turn):
+# stop is "ok", "refusal" or "max_tokens"; assistant_turn is what to append to the messages for a repair round.
+
+class ClaudeBackend:
+    name = "Claude"
+
+    def __init__(self, model=None, client=None):
+        self.model = model or DEFAULT_MODELS["claude"]
         self._client = client
 
     def client(self):
@@ -159,33 +181,32 @@ class Asker:
             self._client = anthropic.Anthropic()
         return self._client
 
-    def problem(self, spec):
-        try:
-            self.compiler.compile(spec)
-            return None
-        except SpecError as e:
-            return str(e)
-
-    def _call(self, messages):
+    def complete(self, system, schema, messages):
         req = dict(
-            model=MODEL,
+            model=self.model,
             max_tokens=4096,
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",           # a declined request is retried server-side on the recommended model
-            system=[{"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}],
-            output_config={"effort": EFFORT, "format": {"type": "json_schema", "schema": self.schema}},
+            system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+            output_config={"effort": EFFORT, "format": {"type": "json_schema", "schema": schema}},
             messages=messages,
         )
+        resp = self._create(req)
+        stop = {"refusal": "refusal", "max_tokens": "max_tokens"}.get(resp.stop_reason, "ok")
+        block = next((b for b in resp.content if b.type == "text"), None)
+        return (block.text if block else None), stop, resp.content
+
+    def _create(self, req):
         try:
             import anthropic
-        except ImportError:   # only a stand-in client (the tests) gets here; the server checks sdk_status() first
+        except ImportError:   # only a stand-in client (the tests) gets here; the server checks provider_status() first
             return self.client().beta.messages.create(**req)
         try:
             return self.client().beta.messages.create(**req)
         except anthropic.AuthenticationError:
             raise AskError(SETUP)
         except anthropic.PermissionDeniedError as e:
-            raise AskError(f"The API key can't use {MODEL}: {e.message}")
+            raise AskError(f"The API key can't use {self.model}: {e.message}")
         except anthropic.RateLimitError:
             raise AskError("Claude is busy (rate limit). Try again in a minute.")
         except anthropic.BadRequestError as e:
@@ -199,29 +220,106 @@ class Asker:
                 raise AskError(SETUP)
             raise
 
+
+class OllamaBackend:
+    """A local model through Ollama's /api/chat, with the answer constrained to the JSON schema."""
+
+    def __init__(self, model=None, url=OLLAMA_URL, post=None, timeout=300):
+        self.model = model or DEFAULT_MODELS["ollama"]
+        self.url = url
+        self.timeout = timeout          # the first question also loads the model into memory
+        self._post = post or self._http_post
+        self.name = self.model.split(":")[0].rstrip("0123456789.").capitalize() or "The local model"
+
+    def _http_post(self, path, body):
+        req = urllib.request.Request(self.url + path, data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=self.timeout) as r:
+            return json.load(r)
+
+    def complete(self, system, schema, messages):
+        body = dict(
+            model=self.model,
+            messages=[{"role": "system", "content": system}] + messages,
+            format=schema,
+            stream=False,
+            think=False,                 # filling in slots doesn't need it, and it is several times faster
+            keep_alive="30m",            # stay loaded between questions
+            options=dict(temperature=0, num_ctx=8192, num_predict=1024),
+        )
+        try:
+            out = self._post("/api/chat", body)
+        except urllib.error.HTTPError as e:
+            detail = ""
+            try:
+                detail = json.load(e).get("error", "")
+            except Exception:
+                pass
+            if e.code == 404 or "not found" in detail:
+                raise AskError(f"The model {self.model} isn't installed in Ollama. Run: ollama pull {self.model}")
+            raise AskError(f"Ollama error ({e.code}): {detail or e.reason}")
+        except (urllib.error.URLError, ConnectionError) as e:
+            if "timed out" in str(e):
+                raise AskError(f"{self.model} took too long to answer. Try again.")
+            raise AskError(f"Can't reach Ollama at {self.url}. Start the Ollama app (or run `ollama serve`).")
+        except TimeoutError:
+            raise AskError(f"{self.model} took too long to answer. Try again.")
+        text = (out.get("message") or {}).get("content") or None
+        stop = "max_tokens" if out.get("done_reason") == "length" else "ok"
+        return text, stop, text
+
+
+def make_backend(provider=None, model=None):
+    provider = provider or PROVIDER
+    model = model or os.environ.get("RAI_ASK_MODEL") or None
+    return OllamaBackend(model) if provider == "ollama" else ClaudeBackend(model)
+
+
+# ------------------------------------------------------------ the question
+class Asker:
+    def __init__(self, model, values, latest, compiler, backend=None):
+        self.compiler = compiler
+        self.schema = build_schema(model)
+        self.system = build_system_prompt(model, values, latest)   # stable text, so it caches across questions
+        self.backend = backend or make_backend()
+
+    @property
+    def name(self):
+        return self.backend.name
+
+    def problem(self, spec):
+        try:
+            self.compiler.compile(spec)
+            return None
+        except SpecError as e:
+            return str(e)
+
     def ask(self, text):
         text = " ".join(str(text or "").split())
         if not text:
             raise AskError("Type a question first.")
         if len(text) > MAX_QUESTION:
             raise AskError(f"Keep the question under {MAX_QUESTION} characters.")
+        who = self.backend.name
         messages = [{"role": "user", "content": text}]
         for attempt in range(2):
-            resp = self._call(messages)
-            if resp.stop_reason == "refusal":
-                raise AskError("Claude declined to answer that question.")
-            if resp.stop_reason == "max_tokens":
-                raise AskError("Claude's answer was cut off. Try a shorter question.")
-            block = next((b for b in resp.content if b.type == "text"), None)
-            if block is None:
-                raise AskError("Claude didn't return a question. Try rephrasing.")
-            spec, display, note = to_spec(json.loads(block.text))
+            raw, stop, turn = self.backend.complete(self.system, self.schema, messages)
+            if stop == "refusal":
+                raise AskError(f"{who} declined to answer that question.")
+            if stop == "max_tokens":
+                raise AskError(f"{who}'s answer was cut off. Try a shorter question.")
+            if not raw:
+                raise AskError(f"{who} didn't return a question. Try rephrasing.")
+            try:
+                spec, display, note = to_spec(json.loads(raw))
+            except (ValueError, KeyError, TypeError, AttributeError):
+                raise AskError(f"{who} returned something that isn't a question. Try rephrasing.")
             if not spec["show"]:
                 return dict(spec=None, display="auto", note=note or "That can't be answered with these fields.", problem=None)
             reason = self.problem(spec)
             if reason is None or attempt == 1:
                 return dict(spec=spec, display=display, note=note, problem=reason)
-            # one repair round: tell Claude what the compiler said
-            messages += [{"role": "assistant", "content": resp.content},
+            # one repair round: tell the model what the compiler said
+            messages += [{"role": "assistant", "content": turn},
                          {"role": "user", "content": f"The query builder can't run that: {reason} "
                                                      "Change the question so it runs, keeping as close as possible to what was asked."}]
