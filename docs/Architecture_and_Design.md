@@ -20,7 +20,7 @@ The data comes from two sources:
 | **UDISE+** (school census) | Students enrolled, teachers, schools | 2024-25 | State, by area, school management, school type, school level |
 
 Both arrive as 7 pre-aggregated CSV files (about 562,000 rows). Pre-aggregated means every combination of
-categories is already summed, including "All" total rows. That shape decided most of the design (section 3).
+categories is already summed, including "All" total rows. That shape decided most of the design (section 4).
 
 ---
 
@@ -117,262 +117,168 @@ The same compiler checks it against the same semantic model. That gives three pr
 
 ---
 
-## 3. Design considerations
+## 3. Main features
 
-These are the decisions that shaped the system, and why we made them.
-
-### 3.1 The data is full of traps for plain SQL
-
-| Trap | What goes wrong | How the design handles it |
+| # | Feature | In one line |
 |---|---|---|
-| **Pre-aggregated totals.** Every category has an "All" row next to its values. | `SUM` over a table counts every person several times. | Every category not used in the question is **fixed to its total row**; a category used in "by" **excludes** its total row. The compiler applies this automatically. |
-| **Rates can't be added.** LFPR, WPR, UR and the shares are ratios. | Averaging rates across states or groups gives wrong answers. | Measures are defined as **formulas over counts** (`100 * sum(unemployed) / sum(labour_force)`). Combining SC + ST, or adding up a region's states, recomputes the rate. |
-| **Age bands overlap.** 15+, 15-29, 15-59, 15-64, All. | Summing across age bands double-counts. | Only one band is used unless Age group is in "by" (default 15+). Share of total is not allowed across age group. |
-| **Two sources, different years.** PLFS ends 2023-24; UDISE is 2024-25 only. | A join on year returns nothing; a join on state silently mixes years. | Sources combine only on **State, Area or Region**, each side keeping its own filters and its own latest year; a note says the years differ. |
-| **State codes are irregular.** Code 25 is two PLFS territories but one UDISE UT; Ladakh (37) exists only in UDISE; code 26 doesn't exist; names are spelt differently. | Wrong joins and missing states. | `dim_state` bridges codes and every source spelling. Cross-source questions join on `state_code`, which merges code 25. The map explains gaps. |
-| **Four PLFS tables at different grains.** | Choosing the wrong table either loses a category or scans 460K rows needlessly. | Tables are listed smallest first in the model; the compiler **picks the smallest table that holds every category needed**. |
-| **Survey method changed in 2017-18** (EUS → PLFS), and states were split in 2000 and 2014. | Long-run changes are not like-for-like. | Change calculations add **warnings** from `rules.calculations.change.notes` when a comparison reaches back that far. |
+| 3.1 | Drag and drop | Build a question by dropping numbers and categories into three slots: **Show**, **by** and **for** |
+| 3.2 | The question in English | Every question is written out as a plain-English sentence as you build it, with defaults marked |
+| 3.3 | Filters and conditions in "for" | Narrow down by category values, or keep only rows where a number passes a test, e.g. *unemployment rate more than 10%* |
+| 3.4 | Calculations | Change between two years, and share of a total |
+| 3.5 | Saved questions and links | Name a question and keep it in a shared library, or copy a link to it |
+| 3.6 | Asking in plain English with a language model | Type a question; a local LLM (Gemma) or Claude fills in the slots |
+| 3.7 | Results: table, SQL, charts and maps | See the numbers, the exact SQL, a chart, or a map of India, side by side by category if needed |
 
-### 3.2 Principles
+### 3.1 Drag and drop
 
-1. **The semantic model is the single source of truth.** Labels, formulas, totals, defaults, wording,
-   allowed combinations, calculations and map settings all live in `semantic_model.json`. Adding a field
-   means editing JSON, not code.
-2. **Questions, not SQL.** People think in "what, by what, for whom". The three slots (Show / by / for)
-   match that, and the spec is the only interface between the UI, the language model and the compiler.
-3. **Explain every default.** Anything filled in for you (latest year, age 15+, totals) is underlined in
-   the sentence and listed in the notes under the result, with a tooltip saying how to change it.
-4. **Never show a wrong number quietly.** When the compiler rejects a combination, the UI greys the field
-   out with the reason; the model check stops the server rather than serve a broken model; the warehouse
-   build fails if any check fails.
-5. **Local first and private.** The server binds to 127.0.0.1, the chart libraries are stored locally, and
-   plain-English questions default to a local model. No data rows are ever sent to a language model.
-6. **Never commit the data.** The CSVs, Parquet and DuckDB files are in `.gitignore`. Tests that need the
-   data skip themselves; the rest run anywhere.
-7. **Test against published figures.** Golden tests compare compiled questions with the published
-   numbers and with the hand-written `warehouse/sample_queries.sql`.
-8. **Readable, accessible output.** Colours follow fixed rules (categorical for 8 or fewer, sequential
-   above that, diverging for changes), validated for colour-blind readers, with light and dark modes.
+The screen has a **field library** on the left and the **question** on the right. The library lists the
+15 numbers (#) and 11 categories (≡), grouped into labour-market, school and shared fields. The question has
+three slots:
 
----
+| Slot | Drop | Meaning | Becomes in the spec |
+|---|---|---|---|
+| **Show** | numbers | what to measure, e.g. Unemployment rate | `show: ["unemployment_rate"]` |
+| **by** | categories, up to 3 | one row per value, e.g. State, Year, Sex | `by: ["state"]` |
+| **for** | a category or a number | a category becomes a filter; a number becomes a condition (3.3) | `filters`, `conditions` |
 
-## 4. Data layer
+- **Drag**, or **click** a field to add it to its obvious slot; **+ Add** does the same from the keyboard.
+- **Click a chip** to change its values; **×** removes it; drag a chip from "by" to "for" to turn a
+  breakdown into a filter.
+- **Greyed-out fields** can't be combined with the current question. Hovering shows why, e.g. *"School
+  management isn't available for labour market data"*. The browser doesn't decide this itself: every
+  change is sent to the server, and the compiler's `availability()` returns which fields fit each slot and
+  why the others don't (section 7).
+- Under the slots: **Calculate** (3.4), **Sort**, **Show top N**, and the chart type.
+- **Undo / Redo** (Ctrl/Cmd+Z), **Start over**, and a start screen with saved questions and 10 example
+  questions.
 
-### 4.1 Understanding the data first
-
-Before building anything we profiled the CSVs (`data_viewer/profile_csvs.py`, standard library only). The
-profile covers per-file rows, columns, types, blanks, distinct counts, min/max, top values, key uniqueness
-and cross-file value overlap. `build_viewer.py` merges it with relationships and data-quality issues that
-were checked by hand, and renders the catalog page with an ER diagram (`docs/RAI_Data_Catalog.html`
-and `.md`). The quirks it found (inconsistent column spellings such as `Casual Worers`, code 25 and 37,
-blank national codes, two PLFS lineages that differ by a median 0.08% in four years) became the
-warehouse's cleaning rules.
-
-### 4.2 The warehouse (`warehouse/build_duckdb.py`)
-
-| Decision | Detail |
-|---|---|
-| Names | Every table and column is lowercase snake_case (`Workforce Particpation Rate (WPR)` → `wpr`) |
-| National rows | `state_code = 0`, `state_name = 'India'` |
-| Totals | Every total category is `'All'` (was `Total`, `Persons`, `All Ages`, `All Management`, ...) |
-| States | `dim_state`: code, canonical name, PLFS spellings, UDISE spelling, UT flag, `in_plfs`, `in_udise`, `region` |
-| Region | India's Zonal Councils: North, Central, East, North East, West, South |
-| Views | Leaf views (totals removed), headline views, PLFS by state code, UDISE joined 1:1, UDISE by school level (long form), a cross-source view |
-| Checks | 36 checks; the build fails on any of them: row counts, unique keys, unmapped states, naming, totals adding up, levels adding up to `'All'`, UDISE tables joining 1:1 |
-
-`sample_queries.sql` and `run_queries.py` hold hand-written reference queries. They taught us which
-questions people ask, and they now serve as golden answers for the compiler.
-
-### 4.3 What the app reads
-
-`export_data.py` writes 7 Parquet tables: `dim_state`, the four PLFS tables, `udise_state` and
-`udise_state_level`. The two UDISE tables expose the same column names (`enrolment`, `teachers`, `schools`)
-so one measure formula works on either. At startup the server opens an in-memory DuckDB with a view over
-each Parquet file.
-
----
-
-## 5. The semantic model
-
-`semantic_model.json` has seven parts:
-
-| Part | Holds | Example |
-|---|---|---|
-| `rules` | `max_by` (3), condition words, number formats, cross-source join dimensions, calculations | `"cross_source": {"dimensions": {"state": {"key": "state_code"}, "sector": …, "region": …}}` |
-| `sources` | Each source and its tables, **smallest first**, with the categories each table holds | `plfs`: `plfs_india`, `plfs_india_education`, `plfs_state`, `plfs_state_education` |
-| `measures` | 15 numbers: label, source, unit, format, **SQL formula over counts**, description, phrase | `unemployment_rate`: `100.0 * sum(unemployed) / nullif(sum(labour_force), 0)` |
-| `dimensions` | 11 categories: column, sources, total value, default, display order, value labels, wording, lookup | `sex`: total `All`, order `Female, Male`, phrases `women / men` |
-| `calculations` (in rules) | `change` (two years) and `share` (of a total), their units, labels and warnings | rates change in points, counts in %, ratios as a difference |
-| `map` | Boundary file, key, which categories can be mapped, `max_maps`, `no_data_notes`, attribution | Ladakh: "no separate figure in the labour data" |
-| `examples` | 10 starter questions shown on the start screen; also used in the language-model prompt | "Youth unemployment by region, women vs men" |
-
-A measure, as it appears in the model:
+Each drop changes a small JSON object, the **question spec**. For example, dragging Unemployment rate to
+Show, State to by and Sex to for (picking Women) gives:
 
 ```json
-"unemployment_rate": {
-  "label": "Unemployment rate", "source": "plfs", "unit": "%", "format": "pct",
-  "sql": "100.0 * sum(unemployed) / nullif(sum(labour_force), 0)",
-  "description": "Share of the labour force that is unemployed (UR).",
-  "phrase": "the unemployment rate"
-}
+{"show": ["unemployment_rate"], "by": ["state"], "filters": {"sex": ["Female"]}, "conditions": []}
 ```
 
-A **lookup dimension** such as Region has no column of its own in the data tables. It says how to reach
-one: `"lookup": {"table": "dim_state", "key": "state_code", "via": "state"}`. The compiler joins it at query
-time and adds up the `via` dimension's leaf rows.
+The browser posts the spec to `/api/query` after every change, and the results update straight away.
 
-`model_check.py` validates all of this against the data every time the server starts. It runs every
-formula, confirms every column and value, checks that totals and defaults exist and that display orders
-match the data, compiles every example, validates the calculations and map settings, and confirms every
-state has a map shape. Errors stop the server; warnings are printed.
+### 3.2 From drag and drop to an English question
 
----
+As you build, the question is written out above the slots as a sentence. `describe()` in `app.js` builds it
+from the spec, using wording stored with each field in the semantic model:
 
-## 6. From drag and drop to SQL
-
-### 6.1 The UI
-
-| Slot | Accepts | Becomes in the spec |
+| Spec part | Model wording used | Becomes |
 |---|---|---|
-| **Show** | numbers (#) | `show: ["unemployment_rate"]` |
-| **by** | categories (≡), up to 3 | `by: ["state"]`; picking values of a "by" category limits the rows |
-| **for** | a category → filter; a number → condition | `filters: {"sex": ["Female"]}`, `conditions: [{"measure": …, "op": ">", "value": 5}]` |
-| Calculate | Change between years / Share of total | `calc: {"type": "change", "from": "2017-18", "to": "2023-24"}` |
-| Sort, Show | sort field and direction, top N | `sort: {"field": …, "dir": "desc"}`, `top: 5` |
+| `show: ["unemployment_rate"]` | measure `phrase`: *"the unemployment rate"* | "What was **the unemployment rate** …" |
+| `filters: {"sex": ["Female"]}` | value `phrases`: Female → *"women"* | "… among **women** …" |
+| default age band 15+ | `phrases`: 15+ → *"aged 15 and over"* | "… aged 15 and over …" (underlined: filled in for you) |
+| default year | latest year in the data | "… in 2023-24 …" (underlined) |
+| `by: ["state"]` | `by_phrase`: *"state"* | "… **for each state** …" |
+| a condition | `rules.condition_ops`: `>` → *"more than"* | "… only where the unemployment rate is more than 5%?" |
+| sort and top | | "Top 5, highest unemployment rate first." |
 
-After every change the browser sends the spec to `/api/query`. The response carries the rows, the SQL, the
-notes, and `available`: which fields can still go in each slot, with the reason for each one that can't.
-The library greys those fields out and shows the reason on hover. The spec is also written into the URL
-(`#q=…`), which is what **Copy link** shares.
+Put together: *"What was the unemployment rate among women aged 15 and over in 2023-24, for each state, only
+where the unemployment rate is more than 5%? Top 5, highest unemployment rate first."*
 
-### 6.2 What the compiler does
+- **Highlighting** shows the parts: numbers, breakdowns, and your filters and conditions, with a key
+  underneath.
+- **Dotted underlines** mark what was filled in for you (latest year, the default age band, all of
+  India). Hovering says how to change it.
+- Other examples: *"How did labour force participation among women aged 15 and over change between 2017-18
+  and 2023-24, for each state?"*, *"What was Private Unaided's share of the number of students enrolled
+  across schools in 2024-25, for each state?"*, *"… in rural southern India"* for Region and Area filters.
+- The same sentence is the first line (a comment) of the SQL, and each result lists the defaults it used
+  as **notes** under its title, e.g. *Year: 2023-24 (latest available). Age group: 15 and over (default).
+  Not split, totals used: Area, Social group.*
 
-```mermaid
-flowchart TB
-    A["Spec from UI / LLM / link / saved"] --> B["check()<br/>fields exist · values exist · sources compatible<br/>· max 3 in by · conditions need a 'by'<br/>· calculation rules"]
-    B -- "SpecError: plain-English reason" --> X["UI / repair prompt"]
-    B --> N["normalise()<br/>year → latest · age group → 15+<br/>· calculation defaults"]
-    N --> R["Route per source<br/>smallest table holding every needed category<br/>(lookup dims need their 'via' dim)"]
-    R --> W["WHERE<br/>unused categories → total row ('All')<br/>'by' categories → exclude total row<br/>filters → IN (…)"]
-    W --> G["SELECT measure formulas · GROUP BY 'by' categories<br/>JOIN lookup tables (region)"]
-    G --> J{"One source<br/>or two?"}
-    J -- "one" --> T1["single query"]
-    J -- "two" --> T2["a CTE per source on its own filters and year<br/>FULL JOIN on state_code / sector / region<br/>+ dim_state for names"]
-    T1 --> K{"Calculation?"}
-    T2 --> K
-    K -- "change" --> C1["base CTE over both years<br/>→ pivot with max() FILTER (WHERE year = …)<br/>→ difference or % change"]
-    K -- "share" --> C2["value / sum(value) OVER (PARTITION BY other 'by' dims)"]
-    K -- "none" --> H
-    C1 --> H["HAVING / outer WHERE for conditions<br/>ORDER BY (model display order as tie-break)<br/>LIMIT top"]
-    C2 --> H
-    H --> O["SQL + column metadata + notes"]
-```
+### 3.3 Filters and conditions in "for"
 
-### 6.3 Worked example 1: a single source
+The **for** slot takes two kinds of thing.
 
-*Which states have female unemployment above 5%? Top 5.*
+**A category becomes a filter.** Drop Sex and pick Women; drop State and pick Kerala and Tamil Nadu.
 
-```json
-{"show": ["unemployment_rate"], "by": ["state"], "filters": {"sex": ["Female"]},
- "conditions": [{"measure": "unemployment_rate", "op": ">", "value": 5}],
- "sort": {"field": "unemployment_rate", "dir": "desc"}, "top": 5}
-```
+- Several values in one filter are combined into **one** figure. For example, SC + ST together gives one
+  rate, recalculated from their combined counts, not an average of the two rates.
+- To see each value separately, put the category in "by" instead. Values picked on a "by" category choose
+  which rows are shown.
+- A category you don't use at all is fixed to its total row ("All"), so nothing is counted twice.
 
-```sql
-SELECT state_name AS "State",
-       round(100.0 * sum(unemployed) / nullif(sum(labour_force), 0), 2) AS "Unemployment rate (%)"
-FROM plfs_state                         -- smallest PLFS table that has state
-WHERE state_code <> 0                   -- State is in 'by': exclude the India total row
-  AND year = '2023-24'                  -- default: latest year
-  AND sector = 'All'                    -- not used: fixed to its total
-  AND sex = 'Female'                    -- the filter
-  AND social_group = 'All'              -- not used: fixed to its total
-  AND age_group = '15+'                 -- default age band
-GROUP BY state_name
-HAVING 100.0 * sum(unemployed) / nullif(sum(labour_force), 0) > 5   -- the condition
-ORDER BY "Unemployment rate (%)" DESC NULLS LAST, state_name
-LIMIT 5
-```
+**A number becomes a condition.** Drop a number that is in Show, choose a comparison and type a value:
 
-The sentence shown above the slots reads: *"What was the unemployment rate among women aged 15 and over in
-2023-24, for each state, only where the unemployment rate is more than 5%? Top 5, highest unemployment rate
-first."* The notes under
-the result read: *Year: 2023-24 (latest available). Age group: 15 and over (default). Not split, totals used:
-Area, Social group.*
+| Comparison | Reads as | Example |
+|---|---|---|
+| `>` | more than | unemployment rate **more than 10%** |
+| `>=` | at least | female labour force participation **at least 30%** |
+| `<` | less than | pupil–teacher ratio **less than 20** |
+| `<=` | at most | self-employed share **at most 50%** |
+| `=` | equal to | |
 
-### 6.4 Worked example 2: a lookup dimension and a calculation
+- **Percentages are entered as percent:** 10 means 10%. The unit shown next to the box follows the number:
+  `%` for rates and shares, nothing for ratios and counts, **points** for a change in a rate.
+- Several conditions must all hold (they are joined with AND).
+- A condition is computed on the same formula as the number, after grouping (`HAVING` in the SQL), so
+  it tests each row's real rate, not a stored figure.
+- With a calculation, the condition applies to the **calculated** number: *"change of more than 2 points"*,
+  *"share at least 20%"*.
+- A condition can only use a number that is in Show. The compiler says so if not.
 
-*How did women's labour force participation change between 2017-18 and 2023-24, by region?*
+Example: *"States where more than half of workers are self-employed"* is Self-employed share in Show,
+State in by, and the condition `Self-employed share > 50` in for.
 
-```sql
-WITH base AS (               -- the question for both years
-  SELECT region AS "Region", year AS "Year",
-         round(100.0 * sum(labour_force) / nullif(sum(total_population), 0), 2) AS "Labour force participation (%)"
-  FROM plfs_state
-  JOIN (SELECT state_code, region FROM dim_state) lk_region USING (state_code)   -- lookup join
-  WHERE state_code <> 0 AND year IN ('2017-18', '2023-24')
-    AND sector = 'All' AND sex = 'Female' AND social_group = 'All' AND age_group = '15+'
-  GROUP BY region, year
-),
-years AS (                   -- pivot the two years side by side
-  SELECT "Region",
-         max("Labour force participation (%)") FILTER (WHERE "Year" = '2017-18') AS "… 2017-18",
-         max("Labour force participation (%)") FILTER (WHERE "Year" = '2023-24') AS "… 2023-24"
-  FROM base GROUP BY "Region"
-),
-calc AS (                    -- a rate changes in percentage points
-  SELECT *, round("… 2023-24" - "… 2017-18", 2) AS "Labour force participation: change (points)"
-  FROM years
-)
-SELECT * FROM calc
-ORDER BY "Labour force participation: change (points)" DESC NULLS LAST,
-         list_position(['North', 'Central', 'East', 'North East', 'West', 'South'], "Region")
-```
+### 3.4 Calculations
 
-The region's rate is recomputed from the summed counts of its states, not averaged. Result: North East
-+35.2 points, East +25.1, Central +20.2, ...
+The **Calculate** control (under the slots) works something out from the numbers in Show.
 
-### 6.5 Worked example 3: two sources
+**Change between years.** Pick two years. The table shows the value in each year and the change; the chart
+shows the change, with rises in blue and falls in red.
 
-*Youth unemployment next to the pupil–teacher ratio, by state.* Each source gets its own CTE with its own
-filters and its own latest year. The two are joined on `state_code`, which merges code 25, and `dim_state`
-supplies the names:
+- Rates change in **percentage points**, counts in **%**, ratios as a plain difference.
+- Example: *"How did labour force participation among women change between 2017-18 and 2023-24, for each
+  region?"* gives North East +35.2 points, East +25.1, Central +20.2, ...
+- Labour data only (the school data has one year), and Year can't also be in "by".
+- **Warnings** appear when a comparison reaches back before 2017-18 (the older EUS survey used a different
+  method, and Andhra Pradesh then includes Telangana) or to 1999-00 (before Jharkhand, Chhattisgarh and
+  Uttarakhand existed).
 
-```sql
-WITH plfs AS (SELECT state_code, 100.0 * sum(unemployed) / nullif(sum(labour_force), 0) AS unemployment_rate
-              FROM plfs_state WHERE … year = '2023-24' AND age_group = '15-29' GROUP BY state_code),
-     udise AS (SELECT state_code, sum(enrolment) / nullif(sum(teachers), 0) AS pupil_teacher_ratio
-              FROM udise_state WHERE … year = '2024-25' GROUP BY state_code)
-SELECT lk_state.state_name AS "State", round(unemployment_rate, 2) …, round(pupil_teacher_ratio, 1) …
-FROM plfs FULL JOIN udise USING (state_code)
-JOIN dim_state lk_state USING (state_code)
-```
+**Share of total.** Each row as a % of the total across one category.
 
-The notes say that the labour data is from 2023-24 and the school data from 2024-25, and that Daman & Diu
-and Dadra & Nagar Haveli are combined. A labour number cannot be split by a school-only category: the
-compiler answers *"School management isn't available for labour market data"*, and the UI greys the
-field out with that reason.
-
-### 6.6 Calculations
+- Example: each school management's share of enrolment, *within each state* when State is also in "by".
+- Picking values (e.g. only Private Unaided) chooses which rows are shown; the shares stay of the full
+  total.
+- Counts only (a rate has no meaningful total), and not across Age group (the bands overlap) or Year.
 
 | | Change between years | Share of total |
 |---|---|---|
-| Spec | `{"type": "change", "from", "to"}` | `{"type": "share", "across"}` |
-| SQL shape | pivot two years with `max() FILTER`, then difference | window: `value / sum(value) OVER (PARTITION BY the other 'by' categories)` |
-| Units | rates: points; counts: %; ratios: difference | % of the total |
-| Allowed | labour data only (school data has one year); Year can't also be in "by" | counts only (`additive: true`); not across Age group (bands overlap) or Year |
-| Picking values | n/a | Values picked for the "across" category choose which rows are shown; the total stays the full total |
-| Conditions, sort | apply to the calculated column | same |
-| Warnings | before 2017-18 (EUS method; Andhra Pradesh includes Telangana); 1999-00 (before Jharkhand, Chhattisgarh, Uttarakhand) | none |
+| Spec | `{"type": "change", "from": "2017-18", "to": "2023-24"}` | `{"type": "share", "across": "management"}` |
+| SQL | the question for both years, pivoted side by side with `max(…) FILTER (WHERE year = …)`, then the difference | `value / sum(value) OVER (PARTITION BY the other 'by' categories)` |
+| Rules | `rules.calculations.change` in the model: units per format, default start year, warnings | `rules.calculations.share`; only measures marked `additive` |
 
-The calculation wraps the ordinary query (`_single` or `_cross` with `tail=False`), so it works on one
-source or two without extra code.
+The rules live in the semantic model and are enforced by `Compiler.check()`, so the Calculate control only
+offers what the current question allows, and says why an option is unavailable. The calculation wraps the
+ordinary query, so it works the same on labour data, school data, or both together.
 
----
+### 3.5 Saved questions and links
 
-## 7. Typed questions (the "parser")
+- **Save** (top right) names the current question and adds it to a shared library; **Saved** lists them,
+  opens one, or deletes it (with a confirm step). The start screen shows them above the examples.
+- The library is `query_builder/saved_questions.json`. Everyone using the server sees the same list, and
+  the file can be committed to share it with the team.
+- Each entry keeps the spec and the chart type: `{id, title, spec, display, created}`.
+- When the list is loaded, every saved question is **re-checked against the current model**. One that
+  no longer runs (e.g. after a field is renamed) is marked "needs fixing" with the reason, instead of
+  failing when opened.
+- Names are unique (ignoring case), up to 120 characters; up to 500 questions. The file is written
+  atomically (a temporary file, then a rename, under a lock), so a crash never leaves it half written.
+- **Copy link** puts the whole question in the URL (`#q=…`), so any question can be shared without saving
+  it.
 
-### 7.1 How it works
+### 3.6 Asking in plain English with a language model
+
+Type a question such as *"youth unemployment by region, women vs men"* and press **Ask**. A language model
+fills in the same slots you would drag into, and the question is then built, described and checked exactly
+like a dragged one. You can see and change every part of it.
+
+The model **never writes SQL**. It answers with a JSON object in a fixed shape, and that shape only allows
+the fields and values that exist. The steps:
 
 ```mermaid
 sequenceDiagram
@@ -418,7 +324,7 @@ sequenceDiagram
 **What the model receives:** the question typed, the field list, the allowed values and the examples.
 **No data rows.**
 
-### 7.2 Two interchangeable backends
+#### Local LLM or Claude: two interchangeable backends
 
 | | Ollama (default) | Claude |
 |---|---|---|
@@ -433,7 +339,7 @@ schema, prompt, parser, compiler check and repair round are shared. When the bac
 the Ask box says exactly what to do (start Ollama, pull the model, set a key), and the rest of the app
 works as before.
 
-### 7.3 How well it works
+#### How well it works
 
 `query_builder/tools/eval_ask.py` runs 28 test questions, each with a check on the returned spec (right
 numbers, categories, filters, calculation). 20 questions were used while writing the prompt; 8 were
@@ -448,24 +354,19 @@ The 26b model is a mixture of experts, so it is much faster, and it was at least
 model's one miss was a reply whose note said it had filtered to "SC women in rural areas" when it had
 applied no filters. Showing the filled-in slots, not just the note, is what catches this kind of error.
 
----
+### 3.7 Results: table, SQL, charts and maps
 
-## 8. Presenting the answer
-
-- **The sentence.** `describe()` in `app.js` writes the spec as a question, using the wording in the
-  model (`phrase`, `by_phrase`, `phrases`): numbers, breakdowns and filters are highlighted, and defaults
-  have a dotted underline with a tooltip. The same sentence is the first line of the SQL tab.
-- **Notes.** Every default used, every warning, and cross-source year differences, under the result title.
-- **Table, SQL, CSV download.** The SQL shown is exactly what ran.
-- **Charts** (Vega-Lite, stored locally): KPI tiles when nothing splits the rows, bar, line (Year in
-  "by"), scatter (two or more numbers). Bars are coloured by category for 8 or fewer, light-to-dark by
-  value above that, with a Colours control. Changes use a diverging blue–red scale centred on zero.
-  A category with only one value picked acts as a filter and is not used for colour.
-- **Maps.** See section 9.
-
----
-
-## 9. The map
+- **Table** of the numbers, with **Download CSV**.
+- **Show SQL** (top right of the question) opens the SQL built from the question, highlighted, updating
+  as you drag, with a Copy button. The SQL shown is exactly what ran.
+- **Charts** (Vega-Lite, stored locally so the app works offline):
+  - KPI tiles when nothing splits the rows.
+  - Bar charts, coloured by category when there are 8 bars or fewer, and light to dark by value above that,
+    with a **Colours** control.
+  - Line charts when Year is in "by"; scatter plots for two or more numbers.
+  - Changes use a blue–red scale centred on zero. A category with only one value picked acts as a filter
+    and isn't used for colour.
+- **Maps of India**, for questions split by State or Region:
 
 ```mermaid
 flowchart LR
@@ -498,18 +399,232 @@ flowchart LR
 
 ---
 
-## 10. Saved questions
+## 4. Design considerations
 
-`saved.py` keeps a named library in `query_builder/saved_questions.json`. Every user of the server sees
-the same list, and the file can be committed to share it. It is written atomically (a temporary file
-replaced with `os.replace`, under a lock), names are unique ignoring case, and there are limits (120
-characters, 500 questions). When the list is loaded, each saved question is **re-checked against the
-current model**, so one that no longer runs after a model change is marked "needs fixing" with the reason
-instead of failing when opened.
+These are the decisions that shaped the system, and why we made them.
+
+### 4.1 The data is full of traps for plain SQL
+
+| Trap | What goes wrong | How the design handles it |
+|---|---|---|
+| **Pre-aggregated totals.** Every category has an "All" row next to its values. | `SUM` over a table counts every person several times. | Every category not used in the question is **fixed to its total row**; a category used in "by" **excludes** its total row. The compiler applies this automatically. |
+| **Rates can't be added.** LFPR, WPR, UR and the shares are ratios. | Averaging rates across states or groups gives wrong answers. | Measures are defined as **formulas over counts** (`100 * sum(unemployed) / sum(labour_force)`). Combining SC + ST, or adding up a region's states, recomputes the rate. |
+| **Age bands overlap.** 15+, 15-29, 15-59, 15-64, All. | Summing across age bands double-counts. | Only one band is used unless Age group is in "by" (default 15+). Share of total is not allowed across age group. |
+| **Two sources, different years.** PLFS ends 2023-24; UDISE is 2024-25 only. | A join on year returns nothing; a join on state silently mixes years. | Sources combine only on **State, Area or Region**, each side keeping its own filters and its own latest year; a note says the years differ. |
+| **State codes are irregular.** Code 25 is two PLFS territories but one UDISE UT; Ladakh (37) exists only in UDISE; code 26 doesn't exist; names are spelt differently. | Wrong joins and missing states. | `dim_state` bridges codes and every source spelling. Cross-source questions join on `state_code`, which merges code 25. The map explains gaps. |
+| **Four PLFS tables at different grains.** | Choosing the wrong table either loses a category or scans 460K rows needlessly. | Tables are listed smallest first in the model; the compiler **picks the smallest table that holds every category needed**. |
+| **Survey method changed in 2017-18** (EUS → PLFS), and states were split in 2000 and 2014. | Long-run changes are not like-for-like. | Change calculations add **warnings** from `rules.calculations.change.notes` when a comparison reaches back that far. |
+
+### 4.2 Principles
+
+1. **The semantic model is the single source of truth.** Labels, formulas, totals, defaults, wording,
+   allowed combinations, calculations and map settings all live in `semantic_model.json`. Adding a field
+   means editing JSON, not code.
+2. **Questions, not SQL.** People think in "what, by what, for whom". The three slots (Show / by / for)
+   match that, and the spec is the only interface between the UI, the language model and the compiler.
+3. **Explain every default.** Anything filled in for you (latest year, age 15+, totals) is underlined in
+   the sentence and listed in the notes under the result, with a tooltip saying how to change it.
+4. **Never show a wrong number quietly.** When the compiler rejects a combination, the UI greys the field
+   out with the reason; the model check stops the server rather than serve a broken model; the warehouse
+   build fails if any check fails.
+5. **Local first and private.** The server binds to 127.0.0.1, the chart libraries are stored locally, and
+   plain-English questions default to a local model. No data rows are ever sent to a language model.
+6. **Never commit the data.** The CSVs, Parquet and DuckDB files are in `.gitignore`. Tests that need the
+   data skip themselves; the rest run anywhere.
+7. **Test against published figures.** Golden tests compare compiled questions with the published
+   numbers and with the hand-written `warehouse/sample_queries.sql`.
+8. **Readable, accessible output.** Colours follow fixed rules (categorical for 8 or fewer, sequential
+   above that, diverging for changes), validated for colour-blind readers, with light and dark modes.
 
 ---
 
-## 11. Quality
+## 5. Data layer
+
+### 5.1 Understanding the data first
+
+Before building anything we profiled the CSVs (`data_viewer/profile_csvs.py`, standard library only). The
+profile covers per-file rows, columns, types, blanks, distinct counts, min/max, top values, key uniqueness
+and cross-file value overlap. `build_viewer.py` merges it with relationships and data-quality issues that
+were checked by hand, and renders the catalog page with an ER diagram (`docs/RAI_Data_Catalog.html`
+and `.md`). The quirks it found (inconsistent column spellings such as `Casual Worers`, code 25 and 37,
+blank national codes, two PLFS lineages that differ by a median 0.08% in four years) became the
+warehouse's cleaning rules.
+
+### 5.2 The warehouse (`warehouse/build_duckdb.py`)
+
+| Decision | Detail |
+|---|---|
+| Names | Every table and column is lowercase snake_case (`Workforce Particpation Rate (WPR)` → `wpr`) |
+| National rows | `state_code = 0`, `state_name = 'India'` |
+| Totals | Every total category is `'All'` (was `Total`, `Persons`, `All Ages`, `All Management`, ...) |
+| States | `dim_state`: code, canonical name, PLFS spellings, UDISE spelling, UT flag, `in_plfs`, `in_udise`, `region` |
+| Region | India's Zonal Councils: North, Central, East, North East, West, South |
+| Views | Leaf views (totals removed), headline views, PLFS by state code, UDISE joined 1:1, UDISE by school level (long form), a cross-source view |
+| Checks | 36 checks; the build fails on any of them: row counts, unique keys, unmapped states, naming, totals adding up, levels adding up to `'All'`, UDISE tables joining 1:1 |
+
+`sample_queries.sql` and `run_queries.py` hold hand-written reference queries. They taught us which
+questions people ask, and they now serve as golden answers for the compiler.
+
+### 5.3 What the app reads
+
+`export_data.py` writes 7 Parquet tables: `dim_state`, the four PLFS tables, `udise_state` and
+`udise_state_level`. The two UDISE tables expose the same column names (`enrolment`, `teachers`, `schools`)
+so one measure formula works on either. At startup the server opens an in-memory DuckDB with a view over
+each Parquet file.
+
+---
+
+## 6. The semantic model
+
+`semantic_model.json` has seven parts:
+
+| Part | Holds | Example |
+|---|---|---|
+| `rules` | `max_by` (3), condition words, number formats, cross-source join dimensions, calculations | `"cross_source": {"dimensions": {"state": {"key": "state_code"}, "sector": …, "region": …}}` |
+| `sources` | Each source and its tables, **smallest first**, with the categories each table holds | `plfs`: `plfs_india`, `plfs_india_education`, `plfs_state`, `plfs_state_education` |
+| `measures` | 15 numbers: label, source, unit, format, **SQL formula over counts**, description, phrase | `unemployment_rate`: `100.0 * sum(unemployed) / nullif(sum(labour_force), 0)` |
+| `dimensions` | 11 categories: column, sources, total value, default, display order, value labels, wording, lookup | `sex`: total `All`, order `Female, Male`, phrases `women / men` |
+| `calculations` (in rules) | `change` (two years) and `share` (of a total), their units, labels and warnings | rates change in points, counts in %, ratios as a difference |
+| `map` | Boundary file, key, which categories can be mapped, `max_maps`, `no_data_notes`, attribution | Ladakh: "no separate figure in the labour data" |
+| `examples` | 10 starter questions shown on the start screen; also used in the language-model prompt | "Youth unemployment by region, women vs men" |
+
+A measure, as it appears in the model:
+
+```json
+"unemployment_rate": {
+  "label": "Unemployment rate", "source": "plfs", "unit": "%", "format": "pct",
+  "sql": "100.0 * sum(unemployed) / nullif(sum(labour_force), 0)",
+  "description": "Share of the labour force that is unemployed (UR).",
+  "phrase": "the unemployment rate"
+}
+```
+
+A **lookup dimension** such as Region has no column of its own in the data tables. It says how to reach
+one: `"lookup": {"table": "dim_state", "key": "state_code", "via": "state"}`. The compiler joins it at query
+time and adds up the `via` dimension's leaf rows.
+
+`model_check.py` validates all of this against the data every time the server starts. It runs every
+formula, confirms every column and value, checks that totals and defaults exist and that display orders
+match the data, compiles every example, validates the calculations and map settings, and confirms every
+state has a map shape. Errors stop the server; warnings are printed.
+
+---
+
+## 7. How a question becomes SQL
+
+This section follows a spec through the compiler. The examples are real: the SQL is what the compiler produces.
+
+### 7.1 The pipeline
+
+```mermaid
+flowchart TB
+    A["Spec from UI / LLM / link / saved"] --> B["check()<br/>fields exist · values exist · sources compatible<br/>· max 3 in by · conditions use numbers in Show<br/>· calculation rules"]
+    B -- "SpecError: plain-English reason" --> X["UI / repair prompt"]
+    B --> N["normalise()<br/>year → latest · age group → 15+<br/>· calculation defaults"]
+    N --> R["Route per source<br/>smallest table holding every needed category<br/>(lookup dims need their 'via' dim)"]
+    R --> W["WHERE<br/>unused categories → total row ('All')<br/>'by' categories → exclude total row<br/>filters → IN (…)"]
+    W --> G["SELECT measure formulas · GROUP BY 'by' categories<br/>JOIN lookup tables (region)"]
+    G --> J{"One source<br/>or two?"}
+    J -- "one" --> T1["single query"]
+    J -- "two" --> T2["a CTE per source on its own filters and year<br/>FULL JOIN on state_code / sector / region<br/>+ dim_state for names"]
+    T1 --> K{"Calculation?"}
+    T2 --> K
+    K -- "change" --> C1["base CTE over both years<br/>→ pivot with max() FILTER (WHERE year = …)<br/>→ difference or % change"]
+    K -- "share" --> C2["value / sum(value) OVER (PARTITION BY other 'by' dims)"]
+    K -- "none" --> H
+    C1 --> H["HAVING / outer WHERE for conditions<br/>ORDER BY (model display order as tie-break)<br/>LIMIT top"]
+    C2 --> H
+    H --> O["SQL + column metadata + notes"]
+```
+
+### 7.2 Worked example 1: a single source
+
+*Which states have female unemployment above 5%? Top 5.*
+
+```json
+{"show": ["unemployment_rate"], "by": ["state"], "filters": {"sex": ["Female"]},
+ "conditions": [{"measure": "unemployment_rate", "op": ">", "value": 5}],
+ "sort": {"field": "unemployment_rate", "dir": "desc"}, "top": 5}
+```
+
+```sql
+SELECT state_name AS "State",
+       round(100.0 * sum(unemployed) / nullif(sum(labour_force), 0), 2) AS "Unemployment rate (%)"
+FROM plfs_state                         -- smallest PLFS table that has state
+WHERE state_code <> 0                   -- State is in 'by': exclude the India total row
+  AND year = '2023-24'                  -- default: latest year
+  AND sector = 'All'                    -- not used: fixed to its total
+  AND sex = 'Female'                    -- the filter
+  AND social_group = 'All'              -- not used: fixed to its total
+  AND age_group = '15+'                 -- default age band
+GROUP BY state_name
+HAVING 100.0 * sum(unemployed) / nullif(sum(labour_force), 0) > 5   -- the condition
+ORDER BY "Unemployment rate (%)" DESC NULLS LAST, state_name
+LIMIT 5
+```
+
+The sentence shown above the slots reads: *"What was the unemployment rate among women aged 15 and over in
+2023-24, for each state, only where the unemployment rate is more than 5%? Top 5, highest unemployment rate
+first."* The notes under
+the result read: *Year: 2023-24 (latest available). Age group: 15 and over (default). Not split, totals used:
+Area, Social group.*
+
+### 7.3 Worked example 2: a lookup dimension and a calculation
+
+*How did women's labour force participation change between 2017-18 and 2023-24, by region?*
+
+```sql
+WITH base AS (               -- the question for both years
+  SELECT region AS "Region", year AS "Year",
+         round(100.0 * sum(labour_force) / nullif(sum(total_population), 0), 2) AS "Labour force participation (%)"
+  FROM plfs_state
+  JOIN (SELECT state_code, region FROM dim_state) lk_region USING (state_code)   -- lookup join
+  WHERE state_code <> 0 AND year IN ('2017-18', '2023-24')
+    AND sector = 'All' AND sex = 'Female' AND social_group = 'All' AND age_group = '15+'
+  GROUP BY region, year
+),
+years AS (                   -- pivot the two years side by side
+  SELECT "Region",
+         max("Labour force participation (%)") FILTER (WHERE "Year" = '2017-18') AS "… 2017-18",
+         max("Labour force participation (%)") FILTER (WHERE "Year" = '2023-24') AS "… 2023-24"
+  FROM base GROUP BY "Region"
+),
+calc AS (                    -- a rate changes in percentage points
+  SELECT *, round("… 2023-24" - "… 2017-18", 2) AS "Labour force participation: change (points)"
+  FROM years
+)
+SELECT * FROM calc
+ORDER BY "Labour force participation: change (points)" DESC NULLS LAST,
+         list_position(['North', 'Central', 'East', 'North East', 'West', 'South'], "Region")
+```
+
+The region's rate is recomputed from the summed counts of its states, not averaged. Result: North East
++35.2 points, East +25.1, Central +20.2, ...
+
+### 7.4 Worked example 3: two sources
+
+*Youth unemployment next to the pupil–teacher ratio, by state.* Each source gets its own CTE with its own
+filters and its own latest year. The two are joined on `state_code`, which merges code 25, and `dim_state`
+supplies the names:
+
+```sql
+WITH plfs AS (SELECT state_code, 100.0 * sum(unemployed) / nullif(sum(labour_force), 0) AS unemployment_rate
+              FROM plfs_state WHERE … year = '2023-24' AND age_group = '15-29' GROUP BY state_code),
+     udise AS (SELECT state_code, sum(enrolment) / nullif(sum(teachers), 0) AS pupil_teacher_ratio
+              FROM udise_state WHERE … year = '2024-25' GROUP BY state_code)
+SELECT lk_state.state_name AS "State", round(unemployment_rate, 2) …, round(pupil_teacher_ratio, 1) …
+FROM plfs FULL JOIN udise USING (state_code)
+JOIN dim_state lk_state USING (state_code)
+```
+
+The notes say that the labour data is from 2023-24 and the school data from 2024-25, and that Daman & Diu
+and Dadra & Nagar Haveli are combined. A labour number cannot be split by a school-only category: the
+compiler answers *"School management isn't available for labour market data"*, and the UI greys the
+field out with that reason.
+
+---
+
+## 8. Quality
 
 | Layer | Check |
 |---|---|
@@ -525,127 +640,7 @@ instead of failing when opened.
 
 ---
 
-## 12. How we got here: change history
-
-Each step below lists what changed and why. Steps 1 to 8 were built before the first commit and published
-together in `bcf2daf`; every later step is its own commit.
-
-### Step 1. Look at the data: CSV viewer, profile and catalog
-
-- `data_viewer/`: a profiler and a one-page catalog with an ER diagram, a shared-key matrix and
-  data-quality notes; Markdown and HTML copies in `docs/`.
-- **Why:** seven files with inconsistent names, mixed totals and irregular state codes. We needed to know
-  every trap before writing a single query.
-
-### Step 2. A clean warehouse in DuckDB
-
-- `warehouse/build_duckdb.py`: lowercase snake_case names everywhere, `'All'` for every total, national
-  rows as code 0, the `dim_state` bridge table with every source spelling, leaf and headline views, a
-  cross-source view, and build checks (34 at the time).
-- **Why:** DuckDB is a single file, needs no server, and is fast on half a million rows. Consistent naming
-  and totals make every later step simpler.
-
-### Step 3. Sample queries and a runner
-
-- `warehouse/sample_queries.sql`, `run_queries.py`: hand-written answers to typical questions.
-- **Why:** to learn which questions matter and how the traps show up in SQL. These later became the
-  golden answers for the compiler.
-
-### Step 4. The drag-and-drop builder, semantic layer and compiler
-
-- `query_builder/`: the three slots, `semantic_model.json`, the JSON-to-SQL compiler, a local server, and
-  Parquet export so the app never locks the warehouse.
-- **Why:** the target users know the questions, not SQL. A semantic layer encodes the traps once, so
-  every question built from it is correct by construction.
-
-### Step 5. The question as a sentence
-
-- `describe()` writes the spec as a plain-English question, highlighting numbers, breakdowns and filters
-  and underlining defaults.
-- **Why:** people trust a result when they can read back what was asked, including what was filled in
-  for them.
-
-### Step 6. Conditions
-
-- A number dropped into "for" becomes a condition ("more than 10"), compiled to `HAVING`; the condition
-  words come from `rules.condition_ops`.
-- **Why:** "which states have unemployment above 10%" is one of the most common question shapes.
-
-### Step 7. The SQL panel
-
-- **Show SQL** under the question: highlighted, copyable, and updated as you drag; the sentence is a
-  comment on its first line.
-- **Why:** analysts want to check, reuse or extend the SQL; it also makes the tool auditable.
-
-### Step 8. Chart colours
-
-- A tested palette: categorical colours for 8 or fewer bars, sequential above that, a Colours control,
-  and categories with one picked value treated as filters; light and dark modes.
-- **Why:** consistent, colour-blind-safe charts, and colour that means something.
-
-### Step 9. Harden the semantic layer (`154f291`)
-
-- The model gains a `rules` section, so the compiler reads every rule from the model; `Compiler.check()`
-  becomes the single place that decides combinations, and `availability()` tells the UI what fits each
-  slot, so the JavaScript no longer duplicates the rules.
-- `model_check.py` validates the model against the data, and the server refuses to start on errors.
-- 64 pytest tests including golden tests, and GitHub Actions on every push.
-- **Why:** before this, rules lived partly in JavaScript and partly in Python and could drift apart. One
-  checked source of truth is what makes the model safe to edit.
-
-### Step 10. Region (`d489ff4`)
-
-- `dim_state.region` from India's Zonal Councils (a 35th build check); Region becomes a **lookup
-  dimension** joined at query time via State; counts are added up across a region's states and rates are
-  recalculated; wording such as "in rural southern India".
-- **Why:** state-level tables are too fine for many questions, and averaging state rates would be wrong.
-  The lookup pattern lets any future grouping of states be added in the model alone.
-
-### Step 11. Calculations and the India map (`9e8e135`)
-
-- **Change between years:** two years side by side and the change (points for rates, % for counts), with
-  warnings for EUS years and state boundary changes.
-- **Share of total:** each row as a % of the total across one category (counts only).
-- Conditions and sorting apply to the calculated number.
-- **Map** chart type for State or Region: diverging colours for changes, dashed outlines for no figure,
-  DataMeet boundaries.
-- Charts render into a fresh element, so a slow map can't blank a newer chart. (We found this race in
-  testing: a map from an earlier question overwrote the newer one.)
-- **Why:** "how has it changed" and "what share" are the next questions people ask after "what is it";
-  the map makes state patterns visible at a glance.
-
-### Step 12. Saved questions, school level, typed questions with Claude (`aac4103`)
-
-- **Saved questions:** a shared, named library, re-checked when listed.
-- **School level:** Primary, Upper Primary, Secondary, Higher Secondary as a category, from a new long view
-  `v_udise_state_by_level`, with a build check that the levels add up to the totals (36 checks).
-- **Ask in plain English** with Claude: structured output constrained by a schema built from the model, the
-  compiler as judge, and one repair round.
-- **Why:** links were the only way to keep a question; school numbers used only totals; and typing is
-  faster than dragging for people who know what they want.
-
-### Step 13. Local Gemma, side-by-side maps, Ladakh note (`147635e`)
-
-- **Typed questions run locally** on Gemma 4 through Ollama by default: no API key, offline, and the
-  question never leaves the machine. Claude stays available. The backends sit behind one interface.
-- Testing with Gemma found a compiler gap: a "share across" category that was only filtered made the
-  compiler share across a different category. The parser now moves it into "by".
-- `tools/eval_ask.py`: 28 test questions. `gemma4:26b` got 28/28 in about 2 s per question, against about
-  13 s for `gemma4:31b`.
-- **Side-by-side maps**, one per value of a second category, on one shared colour scale
-  (`map.max_maps`).
-- **Map notes** that explain missing figures (`map.no_data_notes`), starting with Ladakh.
-- **Why:** you didn't want to depend on an API key; a question split by sex couldn't be mapped; and an
-  unexplained blank on the map looked like a bug.
-
-### Step 14. Name and this document
-
-- The app is renamed **Responsible AI Question Builder** (page title, header, server message, README).
-- This architecture and design document.
-
----
-
-## 13. Limitations and next steps
+## 9. Limitations and next steps
 
 | Area | Today | Possible next step |
 |---|---|---|
@@ -658,7 +653,7 @@ together in `bcf2daf`; every later step is its own commit.
 
 ---
 
-## 14. Glossary
+## 10. Glossary
 
 | Term | Meaning |
 |---|---|
