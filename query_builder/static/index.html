@@ -18,9 +18,13 @@
     <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 18V11M9.3 18V6M14.6 18v-9M20 18V4" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></span>
     <div>
       <h1>Responsible AI Question Builder</h1>
-      <p>Drag fields into the question. Results update as you go.</p>
+      <p>Drag fields into the question. Results update as you go. <button type="button" class="linkish" id="howLink">New here? Read How to</button></p>
     </div>
   </div>
+  <nav class="apptabs" role="tablist" aria-label="Views">
+    <button type="button" role="tab" id="tabBuild" aria-selected="true" aria-controls="buildView">Build a question</button>
+    <button type="button" role="tab" id="tabHow" aria-selected="false" aria-controls="howto">How to</button>
+  </nav>
   <div class="appbar-actions">
     <button type="button" class="btn ghost" id="undoBtn" title="Undo (Ctrl+Z)">Undo</button>
     <button type="button" class="btn ghost" id="redoBtn" title="Redo (Ctrl+Shift+Z)">Redo</button>
@@ -31,7 +35,7 @@
   </div>
 </header>
 
-<div class="layout">
+<div class="layout" id="buildView">
   <aside class="library" aria-label="Fields">
     <div class="lib-search">
       <input type="search" id="fieldSearch" placeholder="Search fields" aria-label="Search fields">
@@ -147,6 +151,181 @@
     </section>
   </main>
 </div>
+
+<main class="howto" id="howto" hidden aria-labelledby="htTitle">
+  <div class="ht-wrap">
+    <section class="ht-hero">
+      <h2 id="htTitle">How to build a question</h2>
+      <p>Every question is built from three slots. Drag fields from the panel on the left into them, and the answer
+        appears below, as a chart and a table.</p>
+      <div class="ht-anatomy" aria-label="An example question">
+        <div class="ht-row"><span class="ht-slot">Show</span><span class="ht-what">the numbers</span><span class="ht-f ht-n">Unemployment rate</span></div>
+        <div class="ht-row"><span class="ht-slot">by</span><span class="ht-what">split into rows</span><span class="ht-f ht-c">State</span></div>
+        <div class="ht-row"><span class="ht-slot">for</span><span class="ht-what">narrow it down</span><span class="ht-f ht-c">Sex: Women</span></div>
+        <div class="ht-row ht-reads"><span class="ht-arrow" aria-hidden="true">→</span>“What was the unemployment rate among women, for each state?”</div>
+      </div>
+      <div class="ht-hero-actions"><button type="button" class="btn small" data-try="{&quot;show&quot;: [&quot;unemployment_rate&quot;], &quot;by&quot;: [&quot;state&quot;], &quot;filters&quot;: {&quot;sex&quot;: [&quot;Female&quot;]}, &quot;conditions&quot;: []}" data-display="auto">Build this question</button></div>
+    </section>
+
+    <section class="ht-card">
+      <h2>Five steps</h2>
+      <ol class="ht-steps">
+        <li><b>Pick a number.</b> In the left panel, numbers have a <span class="ht-mark">#</span>. Teal ones come from the
+          labour survey (PLFS, 1999-00 to 2023-24), amber ones from the school census (UDISE+, 2024-25). Drag one to
+          <b>Show</b>, or just click it. You can show several numbers at once.</li>
+        <li><b>Split it.</b> Categories have a <span class="ht-mark">≡</span>. Drag one to <b>by</b> to get one row per
+          value: one per state, per year, per social group. Use up to 4. With <i>Year</i> in <b>by</b> you get a line
+          over time.</li>
+        <li><b>Narrow it down.</b> Drag a category to <b>for</b> and tick the values you want, e.g. Sex = Women.
+          Drag a number to <b>for</b> to keep only rows that pass a test, e.g. unemployment rate above 10.</li>
+        <li><b>Read the question sentence.</b> It says in plain English what will be answered. Words with a
+          dotted underline were filled in for you (the latest year, people aged 15 and over, all of India);
+          hover to see why, and drag a field to change them.</li>
+        <li><b>Look at the answer.</b> Switch between <b>Chart</b>, <b>Table</b> and <b>SQL</b>, and choose
+          <b>Auto</b>, <b>Bar</b>, <b>Line</b>, <b>Scatter</b> or <b>Map</b>. Download the table as CSV or the chart as PNG, or look at the SQL that produced it (see below).</li>
+      </ol>
+      <p class="ht-note">To remove a field, click the <b>×</b> on it. A <b>greyed-out</b> field can't be combined with what
+        is already in the question; hover over it to see why.</p>
+    </section>
+
+    <section class="ht-card ht-sql">
+      <h2>See the SQL behind your question</h2>
+      <p>Once you have built a question, you can see the exact SQL query that produced the answer. The app writes it
+        from the slots, so it changes as you drag.</p>
+      <ul class="ht-list">
+        <li><b>Show SQL</b>, next to <i>Your question</i>, opens the query under the question sentence, so you can watch it
+          change as you add, remove or filter fields.</li>
+        <li>The <b>SQL</b> tab, next to <b>Chart</b> and <b>Table</b> above the answer, shows the same query.</li>
+        <li><b>Copy SQL</b> copies it. It uses the warehouse's own table names, so it runs as it is in DuckDB:
+<pre class="ht-code">.venv/bin/python -c "import duckdb; c = duckdb.connect('warehouse/rai.duckdb', read_only=True); c.sql(&#39;&#39;&#39;PASTE THE SQL HERE&#39;&#39;&#39;).show()"</pre></li>
+        <li>The SQL is always written by the app from the fields you chose, never by a language model, even when
+          you type a question.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 class="ht-h2">Recipes</h2>
+      <p class="ht-sub">Each recipe lists the drags to make. <b>Try it</b> builds the question for you, so you can compare.</p>
+      <div class="ht-grid">
+        <article class="ht-recipe">
+          <div class="ht-recipe-head"><h3>Compare states on a map</h3><button type="button" class="btn small" data-try="{&quot;show&quot;: [&quot;unemployment_rate&quot;], &quot;by&quot;: [&quot;state&quot;], &quot;filters&quot;: {}, &quot;conditions&quot;: []}" data-display="map">Try it</button></div>
+          <ol><li>Drag <span class="ht-f ht-n">Unemployment rate</span> to <b>Show</b>.</li><li>Drag <span class="ht-f ht-c">State</span> to <b>by</b>.</li><li>Click <b class="ht-btn">Map</b> (top right of the question).</li></ol><p class="ht-tip">Darker states have a higher rate. Hover a state to see its number.</p>
+        </article>
+        <article class="ht-recipe">
+          <div class="ht-recipe-head"><h3>See a trend over the years</h3><button type="button" class="btn small" data-try="{&quot;show&quot;: [&quot;lfpr&quot;], &quot;by&quot;: [&quot;year&quot;], &quot;filters&quot;: {&quot;sex&quot;: [&quot;Female&quot;]}, &quot;conditions&quot;: []}" data-display="auto" data-trend="1">Try it</button></div>
+          <ol><li>Drag <span class="ht-f ht-n">Labour force participation</span> to <b>Show</b>.</li><li>Drag <span class="ht-f ht-c">Year</span> to <b>by</b>: a line chart appears.</li><li>Drag <span class="ht-f ht-c">Sex</span> to <b>for</b> and pick <i>Women</i>.</li><li>Tick <b class="ht-btn">Trend line</b> above the chart.</li></ol><p class="ht-tip">The note under the chart says how fast the line rises or falls per year, and how well a straight line fits.</p>
+        </article>
+        <article class="ht-recipe">
+          <div class="ht-recipe-head"><h3>Women and men side by side</h3><button type="button" class="btn small" data-try="{&quot;show&quot;: [&quot;unemployment_rate&quot;], &quot;by&quot;: [&quot;state&quot;, &quot;sex&quot;], &quot;filters&quot;: {&quot;age_group&quot;: [&quot;15-29&quot;]}, &quot;conditions&quot;: []}" data-display="map">Try it</button></div>
+          <ol><li>Drag <span class="ht-f ht-n">Unemployment rate</span> to <b>Show</b>.</li><li>Drag <span class="ht-f ht-c">State</span> and then <span class="ht-f ht-c">Sex</span> to <b>by</b>.</li><li>Drag <span class="ht-f ht-c">Age group</span> to <b>for</b> and pick <i>15–29 (youth)</i>.</li><li>Click <b class="ht-btn">Map</b>: one map for women, one for men, same colours.</li></ol>
+        </article>
+        <article class="ht-recipe">
+          <div class="ht-recipe-head"><h3>How much did it change between two years?</h3><button type="button" class="btn small" data-try="{&quot;show&quot;: [&quot;lfpr&quot;], &quot;by&quot;: [&quot;state&quot;], &quot;filters&quot;: {&quot;sex&quot;: [&quot;Female&quot;]}, &quot;conditions&quot;: [], &quot;calc&quot;: {&quot;type&quot;: &quot;change&quot;, &quot;from&quot;: &quot;2017-18&quot;, &quot;to&quot;: &quot;2023-24&quot;}}" data-display="map">Try it</button></div>
+          <ol><li>Drag <span class="ht-f ht-n">Labour force participation</span> to <b>Show</b> and <span class="ht-f ht-c">State</span> to <b>by</b>.</li><li>Set <b class="ht-btn">Calculate</b> to <i>Change between years</i>, from <i>2017-18</i> to <i>2023-24</i>.</li><li>Drag <span class="ht-f ht-c">Sex</span> to <b>for</b> and pick <i>Women</i>.</li></ol><p class="ht-tip">Rates change in percentage points, counts in %. On a map, blue is a rise and red a fall.</p>
+        </article>
+        <article class="ht-recipe">
+          <div class="ht-recipe-head"><h3>Keep only the rows that pass a test</h3><button type="button" class="btn small" data-try="{&quot;show&quot;: [&quot;lfpr&quot;], &quot;by&quot;: [&quot;state&quot;], &quot;filters&quot;: {&quot;sex&quot;: [&quot;Female&quot;]}, &quot;conditions&quot;: [{&quot;measure&quot;: &quot;lfpr&quot;, &quot;op&quot;: &quot;&lt;&quot;, &quot;value&quot;: 30}]}" data-display="auto">Try it</button></div>
+          <ol><li>Drag <span class="ht-f ht-n">Labour force participation</span> to <b>Show</b> and <span class="ht-f ht-c">State</span> to <b>by</b>.</li><li>Drag <span class="ht-f ht-c">Sex</span> to <b>for</b> and pick <i>Women</i>.</li><li>Drag <span class="ht-f ht-n">Labour force participation</span> to <b>for</b> as well, and set it to <i>less than 30</i>.</li></ol><p class="ht-tip">A number dropped in <b>for</b> becomes a condition; a category becomes a filter.</p>
+        </article>
+        <article class="ht-recipe">
+          <div class="ht-recipe-head"><h3>The top 10</h3><button type="button" class="btn small" data-try="{&quot;show&quot;: [&quot;enrolment&quot;], &quot;by&quot;: [&quot;state&quot;], &quot;filters&quot;: {}, &quot;conditions&quot;: [], &quot;sort&quot;: {&quot;field&quot;: &quot;enrolment&quot;, &quot;dir&quot;: &quot;desc&quot;}, &quot;top&quot;: 10}" data-display="auto">Try it</button></div>
+          <ol><li>Drag <span class="ht-f ht-s">Students enrolled</span> to <b>Show</b> and <span class="ht-f ht-c">State</span> to <b>by</b>.</li><li>Set <b class="ht-btn">Sort</b> to <i>Students enrolled</i>, highest first, and <b class="ht-btn">Show</b> to <i>top 10</i>.</li></ol>
+        </article>
+        <article class="ht-recipe">
+          <div class="ht-recipe-head"><h3>Each row's share of a total</h3><button type="button" class="btn small" data-try="{&quot;show&quot;: [&quot;enrolment&quot;], &quot;by&quot;: [&quot;state&quot;, &quot;management&quot;], &quot;filters&quot;: {&quot;management&quot;: [&quot;Private Unaided&quot;]}, &quot;conditions&quot;: [], &quot;calc&quot;: {&quot;type&quot;: &quot;share&quot;, &quot;across&quot;: &quot;management&quot;}}" data-display="auto">Try it</button></div>
+          <ol><li>Drag <span class="ht-f ht-s">Students enrolled</span> to <b>Show</b>.</li><li>Drag <span class="ht-f ht-c">State</span> and <span class="ht-f ht-c">School management</span> to <b>by</b>.</li><li>Set <b class="ht-btn">Calculate</b> to <i>Share of total</i>, across <i>School management</i>.</li><li>Drag <span class="ht-f ht-c">School management</span> to <b>for</b> and pick <i>Private Unaided</i>.</li></ol><p class="ht-tip">This reads: in each state, what % of students are in private unaided schools. The column title says what the % is of.</p>
+        </article>
+        <article class="ht-recipe">
+          <div class="ht-recipe-head"><h3>One number divided by another</h3><button type="button" class="btn small" data-try="{&quot;show&quot;: [&quot;casual_workers&quot;, &quot;regular_workers&quot;], &quot;by&quot;: [&quot;state&quot;], &quot;filters&quot;: {}, &quot;conditions&quot;: [], &quot;calc&quot;: {&quot;type&quot;: &quot;ratio&quot;, &quot;of&quot;: &quot;casual_workers&quot;, &quot;to&quot;: &quot;regular_workers&quot;}}" data-display="auto">Try it</button></div>
+          <ol><li>Drag <span class="ht-f ht-n">Casual workers</span> and <span class="ht-f ht-n">Regular wage workers</span> to <b>Show</b>.</li><li>Drag <span class="ht-f ht-c">State</span> to <b>by</b>.</li><li>Set <b class="ht-btn">Calculate</b> to <i>Ratio</i>: Casual workers ÷ Regular wage workers. Choose <i>as %</i> for a percentage.</li></ol><p class="ht-tip">Use Ratio with Population for “as a % of the population”, e.g. Non-workers ÷ Population.</p>
+        </article>
+        <article class="ht-recipe">
+          <div class="ht-recipe-head"><h3>How many people, by group and year</h3><button type="button" class="btn small" data-try="{&quot;show&quot;: [&quot;population&quot;], &quot;by&quot;: [&quot;year&quot;, &quot;social_group&quot;], &quot;filters&quot;: {&quot;year&quot;: [&quot;2011-12&quot;, &quot;2017-18&quot;, &quot;2023-24&quot;], &quot;social_group&quot;: [&quot;SC&quot;, &quot;ST&quot;, &quot;OBC&quot;]}, &quot;conditions&quot;: []}" data-display="auto">Try it</button></div>
+          <ol><li>Drag <span class="ht-f ht-n">Population</span> to <b>Show</b>.</li><li>Drag <span class="ht-f ht-c">Year</span> and <span class="ht-f ht-c">Social group</span> to <b>by</b>.</li><li>Drag <span class="ht-f ht-c">Year</span> to <b>for</b> and pick the years you want; do the same for <span class="ht-f ht-c">Social group</span>.</li></ol><p class="ht-tip">Counts are people aged 15 and over unless you change Age group. Large counts show in lakh (L) and crore (Cr).</p>
+        </article>
+        <article class="ht-recipe">
+          <div class="ht-recipe-head"><h3>Labour and school numbers together</h3><button type="button" class="btn small" data-try="{&quot;show&quot;: [&quot;unemployment_rate&quot;, &quot;pupil_teacher_ratio&quot;], &quot;by&quot;: [&quot;state&quot;], &quot;filters&quot;: {}, &quot;conditions&quot;: []}" data-display="scatter" data-trend="1">Try it</button></div>
+          <ol><li>Drag <span class="ht-f ht-n">Unemployment rate</span> and <span class="ht-f ht-s">Pupil–teacher ratio</span> to <b>Show</b>.</li><li>Drag <span class="ht-f ht-c">State</span> to <b>by</b>.</li><li>Click <b class="ht-btn">Scatter</b> and tick <b class="ht-btn">Trend line</b>: each dot is a state.</li></ol><p class="ht-tip">Labour data (PLFS) ends in 2023-24 and school data (UDISE+) is 2024-25, so they can be combined by State, Area, Region or State / UT, but not by Year.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="ht-two">
+      <div class="ht-card">
+        <h2>Good to know</h2>
+        <ul class="ht-list">
+          <li><b>Defaults.</b> Anything you leave out is filled in: the latest year, ages 15 and over, and the total for
+            every category not used. The notes under the result title list them.</li>
+          <li><b>Combining groups.</b> Pick SC and ST in <b>for</b> without putting Social group in <b>by</b>, and they are added
+            together. Rates are worked out again from the counts, so they stay correct.</li>
+          <li><b>Two sources.</b> Labour numbers and school numbers can sit in one question when it is split by State, Area,
+            Region or State / UT. They have no year in common, so not by Year.</li>
+          <li><b>Overlapping ages.</b> Age bands overlap (15+ includes 15–29), so only one band is used unless Age group is
+            in <b>by</b>.</li>
+          <li><b>Shares and ratios say what they divide by</b>, e.g. “% of the India total” or “(same state)”, so you
+            know which total a percentage is of.</li>
+        </ul>
+      </div>
+      <div class="ht-card">
+        <h2>Handy buttons</h2>
+        <ul class="ht-list">
+          <li><b>Undo / Redo</b> (Ctrl+Z, Ctrl+Shift+Z) step back and forward. <b>Start over</b> clears the question.</li>
+          <li><b>Save</b> keeps a question on this computer; <b>Saved</b> lists them.</li>
+          <li><b>Copy link</b> copies a link that opens this exact question.</li>
+          <li><b>Show SQL</b> shows the query being run, which you can paste into DuckDB.</li>
+          <li><b>Start from an example</b>, below the question, has ready-made questions to change.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="ht-card ht-ask">
+      <h2>Typing a question instead</h2>
+      <p>The <b>Ask in plain English</b> box asks a language model (LLM) to fill in the same three slots for you. It is a
+        shortcut, not an oracle: it can misread a question. <b>Always check the slots and the question sentence</b>
+        before you trust the answer, and fix them by dragging. The model only picks fields; the app writes the SQL.</p>
+      <p class="ht-status" id="htAskStatus"></p>
+      <div class="ht-two ht-llm">
+        <div class="ht-option">
+          <h3>A local LLM (the default)</h3>
+          <p>Gemma 4 (<code>gemma4:26b</code>) runs on this computer through <a href="https://ollama.com" target="_blank" rel="noopener">Ollama</a>.
+            It is free and private: your questions never leave the machine. It answers all 71 test questions correctly,
+            in about 2 seconds each.</p>
+          <ol>
+            <li>Install Ollama, then download the model once (about 18 GB): <pre class="ht-code">ollama pull gemma4:26b</pre></li>
+            <li>Start the app as usual: <pre class="ht-code">.venv/bin/python query_builder/server.py</pre></li>
+          </ol>
+        </div>
+        <div class="ht-option">
+          <h3>Claude, with an API key</h3>
+          <p>Claude models run in the cloud through the Anthropic API. You need an API key from
+            <a href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a>, and each typed
+            question is a billed request. The question and the list of fields are sent; no data rows are.</p>
+          <ol>
+            <li>Install the Anthropic SDK once: <pre class="ht-code">.venv/bin/pip install -r requirements-ai.txt</pre></li>
+            <li>Copy <code>.env.example</code> to <code>.env</code> in the project folder and fill it in:
+<pre class="ht-code">RAI_ASK_PROVIDER=claude
+ANTHROPIC_API_KEY=sk-ant-...
+RAI_ASK_MODEL=claude-opus-5-5</pre></li>
+            <li>Restart the server. It prints which settings it read from <code>.env</code> (names only, never the key).</li>
+          </ol>
+          <p class="ht-tip"><code>.env</code> is listed in <code>.gitignore</code>, so the key is never committed. You can
+            also set the same names as environment variables instead.</p>
+          <p><b>Or sign in instead of using a key.</b> Install Anthropic's <code>ant</code> command-line tool and sign in once
+            in the browser; the app then uses that sign-in. Keep <code>RAI_ASK_PROVIDER=claude</code> in <code>.env</code> and leave
+            <code>ANTHROPIC_API_KEY</code> empty, because a key, when set, is used instead of the sign-in.</p>
+<pre class="ht-code">brew install anthropics/tap/ant
+ant auth login</pre>
+        </div>
+      </div>
+      <ul class="ht-list">
+        <li>Start from a question in <b>Or start from a tested question</b>; these have been checked to come out right.
+          Change a state, year or group to make your own.</li>
+        <li>Name the numbers and categories the way the left panel does (“labour force participation”, “by state”).</li>
+        <li>Say “on a map” or “over the years” to get a map or a trend.</li>
+      </ul>
+    </section>
+  </div>
+</main>
 
 <div class="popover" id="popover" hidden role="dialog" aria-modal="false"></div>
 <div class="toast" id="toast" hidden></div>

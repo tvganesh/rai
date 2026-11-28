@@ -17,7 +17,9 @@ Everything else is served from ./static.
 """
 import argparse, json, os, sys, threading, time, webbrowser
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
-from ask import AskError, Asker, provider_status
+from envfile import load_env
+ENV_NAMES = load_env()   # .env (e.g. RAI_ASK_PROVIDER, ANTHROPIC_API_KEY), read before ask.py reads the settings
+from ask import AskError, Asker, OllamaBackend, provider_status
 from compiler import Compiler, SpecError, discover_values, load_model, map_lookup
 from model_check import check_model, open_db
 from saved import SavedError, SavedStore
@@ -41,6 +43,8 @@ class App:
         self.compiler = Compiler(self.model, self.values, self.latest)
         self.map_states = map_lookup(self.con, self.model)
         self.saved = SavedStore(self.compiler)
+        if ENV_NAMES:
+            print(f"  Settings read from .env: {', '.join(ENV_NAMES)}", flush=True)
         self.ask_problem = provider_status()
         self.asker = None if self.ask_problem else Asker(self.model, self.values, self.latest, self.compiler)
         if self.asker:
@@ -49,7 +53,9 @@ class App:
     def model_payload(self):
         return dict(model=self.model, values=self.values, latest_year=self.latest, map_states=self.map_states,
                     ask=dict(enabled=self.asker is not None, reason=self.ask_problem,
-                             name=self.asker.name if self.asker else None))
+                             name=self.asker.name if self.asker else None,
+                             model=self.asker.backend.model if self.asker else None,
+                             local=isinstance(self.asker.backend, OllamaBackend) if self.asker else None))
 
     def query(self, spec):
         available = self.compiler.availability(spec)

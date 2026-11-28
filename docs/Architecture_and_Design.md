@@ -113,7 +113,7 @@ The same compiler checks it against the same semantic model. That gives three pr
 | Saved questions | `query_builder/saved.py` | Named, shared library in `saved_questions.json`, written atomically and re-checked when listed |
 | Server | `query_builder/server.py` | `GET /api/model`, `POST /api/query`, `POST /api/ask`, `GET/POST/DELETE /api/saved`, static files |
 | UI | `query_builder/static/` | Field library, slots, sentence, SQL panel, table, Vega-Lite charts and maps; Vega libraries stored locally so it works offline |
-| Tests | `query_builder/tests/`, `.github/workflows/tests.yml` | 145 pytest tests (95 run without the data, as on GitHub Actions) |
+| Tests | `query_builder/tests/`, `.github/workflows/tests.yml` | 149 pytest tests (99 run without the data, as on GitHub Actions) |
 
 ---
 
@@ -128,6 +128,7 @@ The same compiler checks it against the same semantic model. That gives three pr
 | 3.5 | Saved questions and links | Name a question and keep it in a shared library, or copy a link to it |
 | 3.6 | Asking in plain English with a language model | Type a question; a local LLM (Gemma) or Claude fills in the slots |
 | 3.7 | Results: table, SQL, charts and maps | See the numbers, the exact SQL, a chart, or a map of India, side by side by category if needed |
+| 3.8 | How to tab | A beginner's guide in the app: the three slots, five steps, and ten recipes with a **Try it** button that builds each one |
 
 ### 3.1 Drag and drop
 
@@ -381,7 +382,7 @@ sequenceDiagram
 |---|---|---|
 | Setting | `RAI_ASK_PROVIDER=ollama`, `RAI_ASK_MODEL=gemma4:26b` | `RAI_ASK_PROVIDER=claude`, `RAI_ASK_MODEL=claude-opus-5-5` |
 | Where it runs | This machine (`/api/chat` on localhost:11434) | Anthropic API |
-| Needs | Ollama + `ollama pull gemma4:26b` (about 18 GB) | `anthropic` SDK + API key |
+| Needs | Ollama + `ollama pull gemma4:26b` (about 18 GB) | `anthropic` SDK + API key, in `.env` (git-ignored; copy `.env.example`) or the environment |
 | Constrained output | `format: <JSON schema>`, temperature 0, thinking off | `output_config.format` JSON schema, effort low |
 | Other | model stays loaded 30 min | prompt caching; server-side fallback on a declined request |
 

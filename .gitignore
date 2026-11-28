@@ -19,3 +19,8 @@ processed.zip
 .DS_Store
 .vscode/
 Untitled-*
+
+# Secrets: the API key goes in .env, which is never committed (copy .env.example to .env)
+.env
+.env.*
+!.env.example

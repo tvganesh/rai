@@ -441,3 +441,17 @@ def test_share_and_ratio_labels_say_what_they_divide_by(comp):
     assert out["columns"][-1]["label"] == "Self-employed people as % of Population (same state and sex)"
     alone = comp.compile(spec(show=["self_employed", "population"], calc={"type": "ratio", "as": "percent"}))
     assert alone["columns"][-1]["label"] == "Self-employed people as % of Population"   # one row: nothing to say
+
+
+# ------------------------------------------------------------ the How to tab's recipes
+def test_how_to_recipes_compile(comp):
+    # every "Try it" button in static/index.html carries a question; each one must compile, with a chart type the app has
+    import html, json, os, re
+    page = open(os.path.join(os.path.dirname(__file__), "..", "static", "index.html"), encoding="utf-8").read()
+    buttons = re.findall(r'data-try="([^"]*)" data-display="([^"]*)"', page)
+    assert len(buttons) >= 10
+    for raw, display in buttons:
+        s = json.loads(html.unescape(raw))
+        out = comp.compile(s)
+        assert out["sql"], s
+        assert display in ("auto", "bar", "line", "scatter", "map"), display

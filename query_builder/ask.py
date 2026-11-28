@@ -25,8 +25,13 @@ EFFORT = os.environ.get("RAI_ASK_EFFORT", "low")
 OLLAMA_URL = os.environ.get("RAI_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 MAX_QUESTION = 500
 DISPLAYS = ["auto", "bar", "line", "scatter", "map"]
-SETUP = ("Claude isn't set up on this server. Set ANTHROPIC_API_KEY (or run `ant auth login`) "
-         "and restart the server.")
+SETUP = ("Claude isn't set up on this server. Sign in once with `ant auth login`, or put ANTHROPIC_API_KEY=... in "
+         "the project's .env file (copy .env.example), and restart the server.")
+
+
+REJECTED = ("Anthropic rejected the API key (invalid x-api-key). Check ANTHROPIC_API_KEY in the project's .env "
+            "file: it may be mistyped, revoked or deleted. Create a new key at console.anthropic.com if needed, "
+            "then restart the server.")
 
 
 class AskError(Exception):
@@ -234,7 +239,9 @@ class ClaudeBackend:
         try:
             return self.client().beta.messages.create(**req)
         except anthropic.AuthenticationError:
-            raise AskError(SETUP)
+            if not os.environ.get("ANTHROPIC_API_KEY"):
+                raise AskError(SETUP)
+            raise AskError(REJECTED)
         except anthropic.PermissionDeniedError as e:
             raise AskError(f"The API key can't use {self.model}: {e.message}")
         except anthropic.RateLimitError:

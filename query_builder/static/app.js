@@ -1386,6 +1386,39 @@ async function loadTested() {
   });
 }
 
+/* ------------------------------------------------------------------ the How to tab */
+/* Two views: the builder and a beginner's guide. Recipes in the guide carry their question (data-try) and are
+   loaded into the builder with "Try it". */
+function showView(view) {
+  const how = view === "how";
+  $("#buildView").hidden = how; $("#howto").hidden = !how;
+  $(".appbar-actions").hidden = how;
+  $("#tabBuild").setAttribute("aria-selected", String(!how));
+  $("#tabHow").setAttribute("aria-selected", String(how));
+  scrollTo(0, 0);
+  if (!how && last) renderChart(last);   // charts drawn while hidden have no width
+}
+function askStatusText() {
+  if (!ASK.enabled) return `Typed questions are switched off on this server. ${ASK.reason || ""}`.trim();
+  return ASK.local
+    ? `On this server: ${ASK.name} (${ASK.model}), a local LLM running on this computer through Ollama.`
+    : `On this server: ${ASK.name} (${ASK.model}) through the Anthropic API (an API key in .env, or an \`ant auth login\` sign-in).`;
+}
+function wireHowTo() {
+  $("#htAskStatus").textContent = askStatusText();
+  $("#tabBuild").addEventListener("click", () => showView("build"));
+  $("#tabHow").addEventListener("click", () => showView("how"));
+  $("#howLink").addEventListener("click", () => showView("how"));
+  $("#howto").addEventListener("click", e => {
+    const b = e.target.closest("[data-try]");
+    if (!b) return;
+    display = b.dataset.display || "auto";
+    trendPref = b.dataset.trend ? true : null;
+    showView("build");
+    setSpec({ ...clone(EMPTY), ...JSON.parse(b.dataset.try) });
+  });
+}
+
 /* ------------------------------------------------------------------ events */
 function wire() {
   $("#fieldSearch").addEventListener("input", renderLibrary);
@@ -1604,6 +1637,7 @@ function renderExamples() {
     $("#askNote").hidden = false; $("#askNote").className = "ask-note"; $("#askNote").textContent = ASK.reason || "";
   }
   wire();
+  wireHowTo();
   loadTested();
   loadSaved();
   render();

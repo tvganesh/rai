@@ -26,9 +26,21 @@ To use Claude instead, install the Anthropic SDK and give the server an API key:
 
 ```sh
 .venv/bin/pip install -r requirements-ai.txt
-export ANTHROPIC_API_KEY=...     # or run `ant auth login`
-RAI_ASK_PROVIDER=claude .venv/bin/python query_builder/server.py
+cp .env.example .env             # then edit .env: RAI_ASK_PROVIDER=claude and ANTHROPIC_API_KEY=sk-ant-...
+.venv/bin/python query_builder/server.py
 ```
+
+Instead of a key you can sign in once with Anthropic's `ant` tool (`brew install anthropics/tap/ant`, then
+`ant auth login`); the SDK uses that sign-in. Keep `RAI_ASK_PROVIDER=claude` in `.env` and leave
+`ANTHROPIC_API_KEY` empty, since a key, when set, is used instead of the sign-in. `ant auth status` shows
+which one is active.
+
+The server reads `.env` from the project folder at start-up and prints the names of the settings it found
+(never the values). `.env` is in `.gitignore`, so the key is never committed. Environment variables work too,
+and win over `.env`: `RAI_ASK_PROVIDER=claude ANTHROPIC_API_KEY=... .venv/bin/python query_builder/server.py`.
+
+Claude answers with `claude-opus-5-5` by default (`RAI_ASK_MODEL` picks another). The test questions have been
+scored with Gemma only; to score Claude, see *How well it works* below (the run is billed).
 
 The first time only (or after rebuilding `warehouse/rai.duckdb`), export the data the app reads:
 
@@ -37,6 +49,10 @@ The first time only (or after rebuilding `warehouse/rai.duckdb`), export the dat
 ```
 
 ## How to use it
+
+The **How to** tab in the app header is a beginner's guide: the three slots, five steps, and ten recipes
+(map, trend line, women vs men, change between years, conditions, top 10, share, ratio, counts, labour and
+schools together), each with a **Try it** button that builds the question. Its recipes are checked by the tests.
 
 | Slot | Drop | Meaning |
 |---|---|---|
@@ -148,7 +164,7 @@ Each result lists the defaults it used as notes under the title.
 
 ```sh
 .venv/bin/python query_builder/model_check.py   # check semantic_model.json against the data
-.venv/bin/python -m pytest                       # 145 tests (95 run without the data)
+.venv/bin/python -m pytest                       # 149 tests (99 run without the data)
 ```
 
 The server runs the model check at startup and won't start if the model has errors: a formula that
@@ -207,7 +223,7 @@ request, or two when the compiler rejects the first answer.
 | `RAI_ASK_PROVIDER` | `ollama` | or `claude` |
 | `RAI_ASK_MODEL` | `gemma4:26b` (Ollama), `claude-opus-5-5` (Claude) | any model in `ollama list` works, if it handles JSON output well |
 | `RAI_OLLAMA_URL` | `http://127.0.0.1:11434` | |
-| `ANTHROPIC_API_KEY` | none | Claude only; or a profile from `ant auth login` |
+| `ANTHROPIC_API_KEY` | none | Claude only; put it in `.env` (or the environment, or a profile from `ant auth login`) |
 | `RAI_ASK_EFFORT` | `low` | Claude only |
 
 How the Gemma models did on 71 test questions (20 used while writing the prompt, 51 added later: one per table, across tables, State / UT, trends over the years, change between two years, and maps), on an M3 Max
@@ -223,6 +239,8 @@ a model yourself, e.g. after editing the prompt or the model: `.venv/bin/python 
 Add `--write` to refresh [docs/Tested_questions.md](../docs/Tested_questions.md) (every test question and what the model
 turned it into) and the Ask box's **tested question** list (`static/tested_questions.json`: the questions that passed,
 grouped by topic). Picking one from that list fills the box, to ask as it is or to change into a similar question.
+To score Claude, pass a Claude model id: `.venv/bin/python query_builder/tools/eval_ask.py claude-opus-5-5`
+(needs `ANTHROPIC_API_KEY`, in `.env` or the environment; about 71 short, billed requests).
 
 If Ollama isn't running, or the model isn't pulled, the Ask box says so and the rest of the app works as
 before. The same goes for Claude without the SDK or a key.

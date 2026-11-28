@@ -1,6 +1,8 @@
-"""Score a local model on plain-English questions, through Ollama. Needs the data (warehouse) and Ollama running.
+"""Score a model on plain-English questions: a local one through Ollama, or Claude. Needs the data (warehouse), and
+Ollama running or an Anthropic API key (ANTHROPIC_API_KEY). A Claude run is billed: about 71 short requests.
 
     .venv/bin/python query_builder/tools/eval_ask.py gemma4:26b            # score it
+    .venv/bin/python query_builder/tools/eval_ask.py claude-opus-5-5       # score Claude (any claude-* model id)
     .venv/bin/python query_builder/tools/eval_ask.py gemma4:26b --write    # and refresh docs/Tested_questions.md
                                                                              # and the Ask box's tested-questions list
 
@@ -9,9 +11,11 @@ Re-run after changing the prompt in ask.py or semantic_model.json, or to try ano
 """
 import os, sys, time, json
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from envfile import load_env
+load_env()   # ANTHROPIC_API_KEY etc. from the project's .env
 from compiler import Compiler, discover_values, load_model
 from server import open_db
-from ask import Asker, OllamaBackend, AskError
+from ask import Asker, ClaudeBackend, OllamaBackend, AskError
 
 S = lambda o: o["spec"] or {}
 show = lambda o, *m: set(m) <= set(S(o).get("show", []))
@@ -185,7 +189,8 @@ def write_outputs(name, results, passed, median, m):
 
 name = sys.argv[1]
 m = load_model(); con = open_db(); v, l = discover_values(con, m)
-a = Asker(m, v, l, Compiler(m, v, l), backend=OllamaBackend(name))
+backend = ClaudeBackend(name) if name.startswith("claude") else OllamaBackend(name)
+a = Asker(m, v, l, Compiler(m, v, l), backend=backend)
 a.ask("unemployment by state")   # warm-up: load the model
 passed, times, results = 0, [], []
 for group, q, check in CASES:

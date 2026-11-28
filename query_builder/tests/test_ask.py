@@ -281,3 +281,25 @@ def test_dropped_change_takes_its_two_years_with_it(asker):
     a, fake = asker(ans, ans)
     out = a.ask("how has India's labour force participation changed since 1999-00")
     assert "calc" not in out["spec"] and "year" not in out["spec"]["filters"] and out["spec"]["by"] == ["year"]
+
+
+def test_rejected_key_is_told_apart_from_a_missing_one(monkeypatch):
+    # a 401 with a key set means Anthropic rejected the key (mistyped, revoked), not that Claude isn't set up
+    anthropic = pytest.importorskip("anthropic")
+    import httpx
+
+    class Rejecting:
+        def __init__(self):
+            self.beta = SimpleNamespace(messages=SimpleNamespace(create=self.create))
+
+        def create(self, **req):
+            resp = httpx.Response(401, request=httpx.Request("POST", "https://api.anthropic.com/v1/messages"))
+            raise anthropic.AuthenticationError("invalid x-api-key", response=resp, body=None)
+
+    b = ClaudeBackend(client=Rejecting())
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-not-a-real-key")
+    with pytest.raises(AskError, match="rejected the API key"):
+        b.complete("system", {}, [{"role": "user", "content": "hi"}])
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    with pytest.raises(AskError, match="isn't set up"):
+        b.complete("system", {}, [{"role": "user", "content": "hi"}])
