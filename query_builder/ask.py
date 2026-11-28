@@ -345,8 +345,13 @@ class Asker:
         send both for 'how has X changed over the years': the breakdown by year already is the trend asked for,
         so the change goes. (Repairing via the compiler instead dropped the years and kept two of them.)"""
         ydim = self.model["rules"]["calculations"].get("change", {}).get("dimension", "year")
-        if (spec.get("calc") or {}).get("type") == "change" and ydim in spec["by"]:
+        c = spec.get("calc") or {}
+        if c.get("type") == "change" and ydim in spec["by"]:
             del spec["calc"]
+            # a Year filter of just the change's two years was for the change; the trend shows every year
+            ends = {c.get("from"), c.get("to")} - {None}
+            if spec["filters"].get(ydim) and len(spec["filters"][ydim]) <= 2 and set(spec["filters"][ydim]) <= ends:
+                del spec["filters"][ydim]
             note = " ".join(filter(None, [note, "Shown year by year; for just two years, use Calculate → Change."]))
         return note
 
@@ -360,8 +365,9 @@ class Asker:
         if len(years) < 3:
             return None
         return (f"Year is in 'by' with no Year filter, so all {len(years)} years from {years[0]} to {years[-1]} are "
-                "shown. If the question names particular years, add exactly those years as a Year filter. If it "
-                "asks about the whole period, answer exactly as before.")
+                "shown. If the question lists particular years to show (e.g. 'in 2011-12, 2017-18 and 2023-24'), add "
+                "exactly those years as a Year filter. For a trend ('over time', 'over the years', 'since 2004-05': "
+                "that year and every later one), answer exactly as before.")
 
     def ask(self, text):
         text = " ".join(str(text or "").split())

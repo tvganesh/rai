@@ -148,7 +148,7 @@ Each result lists the defaults it used as notes under the title.
 
 ```sh
 .venv/bin/python query_builder/model_check.py   # check semantic_model.json against the data
-.venv/bin/python -m pytest                       # 143 tests (93 run without the data)
+.venv/bin/python -m pytest                       # 145 tests (95 run without the data)
 ```
 
 The server runs the model check at startup and won't start if the model has errors: a formula that
@@ -210,16 +210,19 @@ request, or two when the compiler rejects the first answer.
 | `ANTHROPIC_API_KEY` | none | Claude only; or a profile from `ant auth login` |
 | `RAI_ASK_EFFORT` | `low` | Claude only |
 
-How the Gemma models did on 52 test questions (20 used while writing the prompt, 32 added later, 10 of them one per table and across tables, 3 on State / UT), on an M3 Max
+How the Gemma models did on 71 test questions (20 used while writing the prompt, 51 added later: one per table, across tables, State / UT, trends over the years, change between two years, and maps), on an M3 Max
 with 64 GB:
 
 | Model | Correct | Time per question |
 |---|---|---|
-| `gemma4:26b` (default) | 52 / 52 | about 2 s (3-5 s for a trend, which gets a second look) |
+| `gemma4:26b` (default) | 71 / 71 | about 2 s (3-5 s for a trend, which gets a second look) |
 | `gemma4:31b` | 19 / 20 (before the last prompt fix) | about 13 s |
 
 The 26b model is a mixture of experts, so it is much faster than the 31b, and it was at least as accurate. To score
 a model yourself, e.g. after editing the prompt or the model: `.venv/bin/python query_builder/tools/eval_ask.py gemma4:26b`.
+Add `--write` to refresh [docs/Tested_questions.md](../docs/Tested_questions.md) (every test question and what the model
+turned it into) and the Ask box's **tested question** list (`static/tested_questions.json`: the questions that passed,
+grouped by topic). Picking one from that list fills the box, to ask as it is or to change into a similar question.
 
 If Ollama isn't running, or the model isn't pulled, the Ask box says so and the rest of the app works as
 before. The same goes for Claude without the SDK or a key.

@@ -375,3 +375,10 @@ tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--surface-2) 70
 tbody tr:hover td { background: var(--accent-soft); }
 .popover { border-radius: 12px; box-shadow: var(--shadow-hover); }
 @media (prefers-reduced-motion: reduce) { .example, .field, .chip, .btn { transition: none; } .example:hover, .field:hover { transform: none; } }
+
+/* tested questions under the Ask box */
+.ask-tested { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; color: var(--muted); }
+.ask-tested select { flex: 1 1 260px; min-width: 0; max-width: 560px; padding: 6px 10px; border: 1px solid var(--line-strong);
+  border-radius: 9px; background: var(--surface); color: var(--ink); font-size: 13.5px; }
+.ask-tested select:focus { border-color: var(--accent); outline: none; }
+.ask-tested-meta { font-size: 12px; }

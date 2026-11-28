@@ -48,6 +48,11 @@
           <input type="text" id="askText" maxlength="500" placeholder="e.g. youth unemployment by region, women vs men">
           <button type="submit" class="btn" id="askBtn">Ask</button>
         </div>
+        <div class="ask-tested" id="askTestedWrap" hidden>
+          <label for="askTested">Or start from a tested question</label>
+          <select id="askTested"><option value="">Choose a question…</option></select>
+          <span class="ask-tested-meta" id="askTestedMeta"></span>
+        </div>
         <p class="ask-note" id="askNote" hidden></p>
       </form>
       <div class="question" id="question">

@@ -1,0 +1,113 @@
+{
+ "model": "gemma4:26b",
+ "date": "2026-11-28",
+ "groups": [
+  {
+   "group": "Labour market",
+   "questions": [
+    "youth unemployment by region, women vs men",
+    "top 5 states with the highest unemployment",
+    "which states have female labour force participation below 30%",
+    "rural vs urban unemployment in Kerala",
+    "unemployment among graduates by social group",
+    "casual labour share for women in the east, by state",
+    "how many unemployed young men are there in UP",
+    "labour force participation by education for SC women in rural areas",
+    "states where more than half of workers are self-employed",
+    "jobless rate for ST youth in the north east",
+    "female unemployment by education level in India",
+    "unemployment among graduates in each state",
+    "unemployment rate in states vs union territories"
+   ]
+  },
+  {
+   "group": "Schools",
+   "questions": [
+    "class sizes by school level",
+    "how many teachers are there in government schools in Bihar",
+    "number of girls schools by state",
+    "biggest 10 states by school enrolment",
+    "how many schools are there in each region, rural and urban",
+    "states where the pupil teacher ratio in secondary schools is above 30",
+    "number of teachers in private unaided schools in each state",
+    "pupil teacher ratio in rural higher secondary schools, by state",
+    "pupil teacher ratio in each union territory"
+   ]
+  },
+  {
+   "group": "Labour market and schools together",
+   "questions": [
+    "unemployment and pupil teacher ratio by state",
+    "compare youth unemployment with students per school in each state",
+    "female labour force participation and number of schools, rural vs urban",
+    "female LFPR and teachers in states and UTs"
+   ]
+  },
+  {
+   "group": "Trends over the years",
+   "questions": [
+    "female unemployment over time",
+    "compare men and women's work participation in Tamil Nadu since 2004-05",
+    "regular salaried jobs share for urban graduates over the years",
+    "how has India's labour force participation changed since 1999-00",
+    "how has the employment rate changed in UP over the years",
+    "female labour force participation in India over the years",
+    "trend in youth unemployment, rural vs urban",
+    "how has the casual labour share changed over the years for men and women",
+    "unemployment rate of graduates over time",
+    "labour force participation in Kerala and Bihar over the years",
+    "number of workers in India over the years",
+    "trend in the self-employed share among SC, ST and OBC"
+   ]
+  },
+  {
+   "group": "Change between two years",
+   "questions": [
+    "How has women's participation changed since 2017-18?",
+    "where did unemployment fall the most between 2011-12 and 2023-24",
+    "which states saw the biggest rise in female labour force participation between 2017-18 and 2023-24",
+    "change in unemployment rate by social group between 2011-12 and 2023-24",
+    "how much did the number of casual workers change between 2004-05 and 2023-24, rural vs urban",
+    "where did youth unemployment fall the most since 2017-18"
+   ]
+  },
+  {
+   "group": "Best on a map",
+   "questions": [
+    "map of pupil teacher ratio",
+    "map of female labour force participation by state",
+    "unemployment rate across the states of India",
+    "What was the pupil–teacher ratio in all schools in 2024-25, for each state?",
+    "casual labour share by region, on a map",
+    "map of youth unemployment by state, women and men side by side",
+    "map of pupil teacher ratio in state government schools, by state",
+    "worker population ratio of SC women in each state",
+    "how has unemployment changed in each state since 2017-18, on a map"
+   ]
+  },
+  {
+   "group": "Counts of people",
+   "questions": [
+    "how many casual workers are there in each state",
+    "show me the counts of casual workers, regular workers and self-employed in the years 2011-12, 2017-18 and 2023-24",
+    "show me the counts of SC, ST, OBC among casual workers, regular workers and self-employed in the years 2011-12, 2017-18 and 2023-24",
+    "show me the counts of SC, ST, OBC men and women among casual workers, regular workers and self-employed in 2011-12, 2017-18 and 2023-24",
+    "show me the counts of SC, ST, OBC in rural and urban India in the years 2011-12, 2017-18, 2023-24",
+    "SC, ST and OBC men and women in rural and urban areas: casual workers, regular workers and self-employed in 2011-12, 2017-18 and 2023-24",
+    "casual workers by region"
+   ]
+  },
+  {
+   "group": "Shares and ratios",
+   "questions": [
+    "what share of students go to private schools in each state",
+    "percentage of India's unemployed who live in each state",
+    "What is the percentage of non-worker, regular worker, unemployed and self-emploted to the total population",
+    "share of women who are not in the labour force, by state",
+    "the ratio of casual worker to regular worker in each state",
+    "students enrolled per person aged 15-29, by state",
+    "unemployed people as a percentage of workers among women, by region"
+   ]
+  }
+ ]
+}

@@ -259,3 +259,25 @@ def test_years_already_filtered_need_no_second_look(asker):
     a, fake = asker(answer(show=["lfpr"], by=["year"], filters=[{"category": "year", "values": ["2011-12", "2023-24"]}]))
     a.ask("LFPR in 2011-12 and 2023-24")
     assert len(fake.requests) == 1
+
+
+def test_tested_questions_list_is_well_formed():
+    # static/tested_questions.json feeds the Ask box's "tested question" list; written by tools/eval_ask.py --write
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(ask.__file__)), "static", "tested_questions.json")
+    with open(path, encoding="utf-8") as fh:
+        t = json.load(fh)
+    qs = [q for g in t["groups"] for q in g["questions"]]
+    assert t["model"] and qs and all(isinstance(q, str) and q.strip() for q in qs)
+    assert len(qs) == len(set(qs)) and all(len(q) <= ask.MAX_QUESTION for q in qs)
+    assert "Can't be answered or combined" not in [g["group"] for g in t["groups"]]
+
+
+def test_dropped_change_takes_its_two_years_with_it(asker):
+    # "how has India's LFPR changed since 1999-00": a change 1999-00 -> 2023-24, Year in 'by' and a filter to those two
+    # years. The trend wins, and the filter (there only for the change) goes, so every year is shown.
+    ans = answer(show=["lfpr"], by=["year"], filters=[{"category": "year", "values": ["1999-00", "2023-24"]}],
+                 calculation=dict(type="change", from_year="1999-00", to_year="2023-24", across=""))
+    a, fake = asker(ans, ans)
+    out = a.ask("how has India's labour force participation changed since 1999-00")
+    assert "calc" not in out["spec"] and "year" not in out["spec"]["filters"] and out["spec"]["by"] == ["year"]

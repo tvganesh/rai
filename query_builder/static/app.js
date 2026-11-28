@@ -1363,6 +1363,29 @@ async function askModel(text) {
   finally { btn.disabled = false; btn.textContent = "Ask"; }
 }
 
+/* Questions the model answered correctly in the last eval run (tools/eval_ask.py --write), grouped by topic.
+   Picking one fills the box, to ask as it is or to change into a similar question first. */
+async function loadTested() {
+  const wrap = $("#askTestedWrap"), sel = $("#askTested");
+  let t;
+  try { const r = await fetch("tested_questions.json"); if (!r.ok) return; t = await r.json(); } catch { return; }
+  if (!ASK.enabled || !(t.groups || []).length) return;
+  sel.insertAdjacentHTML("beforeend", t.groups.map(g => `<optgroup label="${esc(g.group)}">${
+    g.questions.map(q => `<option>${esc(q)}</option>`).join("")}</optgroup>`).join(""));
+  $("#askTestedMeta").textContent = `${t.groups.reduce((n, g) => n + g.questions.length, 0)} questions checked with ${t.model}${t.date ? ` on ${t.date}` : ""}`;
+  wrap.hidden = false;
+  sel.addEventListener("change", () => {
+    const q = sel.value;
+    if (!q) return;
+    const box = $("#askText");
+    box.value = q; sel.value = "";
+    box.focus(); box.setSelectionRange(q.length, q.length);
+    const note = $("#askNote");
+    note.hidden = false; note.className = "ask-note";
+    note.textContent = "Press Ask to run it, or change it first: another state, year, group or number.";
+  });
+}
+
 /* ------------------------------------------------------------------ events */
 function wire() {
   $("#fieldSearch").addEventListener("input", renderLibrary);
@@ -1581,6 +1604,7 @@ function renderExamples() {
     $("#askNote").hidden = false; $("#askNote").className = "ask-note"; $("#askNote").textContent = ASK.reason || "";
   }
   wire();
+  loadTested();
   loadSaved();
   render();
   run();

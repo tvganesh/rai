@@ -113,7 +113,7 @@ The same compiler checks it against the same semantic model. That gives three pr
 | Saved questions | `query_builder/saved.py` | Named, shared library in `saved_questions.json`, written atomically and re-checked when listed |
 | Server | `query_builder/server.py` | `GET /api/model`, `POST /api/query`, `POST /api/ask`, `GET/POST/DELETE /api/saved`, static files |
 | UI | `query_builder/static/` | Field library, slots, sentence, SQL panel, table, Vega-Lite charts and maps; Vega libraries stored locally so it works offline |
-| Tests | `query_builder/tests/`, `.github/workflows/tests.yml` | 143 pytest tests (93 run without the data, as on GitHub Actions) |
+| Tests | `query_builder/tests/`, `.github/workflows/tests.yml` | 145 pytest tests (95 run without the data, as on GitHub Actions) |
 
 ---
 
@@ -358,7 +358,7 @@ sequenceDiagram
    that share), saying so in the note, along with any category it had added to "by" for the share. And
    when the answer has Year in "by" and a Change between two years (*"how has the employment rate changed in
    UP over the years"*), the two can't run together; the Change is dropped, because the year-by-year
-   breakdown is the trend asked for. (Left to the compiler's repair round, Gemma kept the Change and lost the
+   breakdown is the trend asked for, and a Year filter holding just the Change's two years goes with it. (Left to the compiler's repair round, Gemma kept the Change and lost the
    years.)
 4. **A second look at "every year".** Year in "by" with no Year filter shows every year (11, 1999-00 to 2024-25). That is right
    for *"over time"* but wrong when the question named some years, a filter Gemma sometimes left out
@@ -392,13 +392,13 @@ works as before.
 
 #### How well it works
 
-`query_builder/tools/eval_ask.py` runs 52 test questions, each with a check on the returned spec (right
-numbers, categories, filters, calculation). 20 questions were used while writing the prompt; 32 were
-written afterwards.
+`query_builder/tools/eval_ask.py` runs 71 test questions, each with a check on the returned spec (right
+numbers, categories, filters, calculation). 20 questions were used while writing the prompt; 51 were
+written afterwards. With `--write` it saves [Tested_questions.md](Tested_questions.md), every question with what the model turned it into, and `static/tested_questions.json`, the questions that passed, which the Ask box offers as a *tested question* list to start from.
 
 | Model | Correct | Time per question (M3 Max, 64 GB) |
 |---|---|---|
-| `gemma4:26b` (default) | 52 / 52 | about 2 s; 3-5 s for a trend (second look); 10-20 s for the first, while the model loads |
+| `gemma4:26b` (default) | 71 / 71 | about 2 s; 3-5 s for a trend (second look); 10-20 s for the first, while the model loads |
 | `gemma4:31b` | 19 / 20 | about 13 s |
 
 The 26b model is a mixture of experts, so it is much faster, and it was at least as accurate. The 31b
@@ -699,7 +699,7 @@ field out with that reason.
 | Model check | `test_model_check.py`: the real model passes; deliberately broken models (bad formula, unknown column, bad map settings, ...) are caught |
 | Golden | `test_golden.py`: compiled questions match published figures and `sample_queries.sql`; calculations (shares add to 100, levels add to totals); map lookup |
 | Library, Ask | `test_saved.py`; `test_ask.py` with stand-ins for Ollama and Claude (no network, model, key or SDK) |
-| Typed questions | `tools/eval_ask.py`: accuracy and speed on 52 questions (including one per table, across tables, and State / UT) against a real local model |
+| Typed questions | `tools/eval_ask.py`: accuracy and speed on 71 questions in 9 groups (one per table, across tables, State / UT, trends, changes, maps); see [Tested_questions.md](Tested_questions.md) against a real local model |
 | UI | Driven in headless Chrome over the DevTools protocol during development: drag and drop, calculations, maps, saved questions, Ask; screenshots in light and dark mode and at phone width |
 | CI | GitHub Actions on Python 3.11 runs the 90 tests that don't need the data, and checks that `app.js` parses |
 
@@ -712,7 +712,7 @@ field out with that reason.
 | Deployment | Listens on 127.0.0.1 only; no login | Containerise; add authentication before any shared deployment |
 | Saved questions | No owners or permissions; anyone can delete any | Per-user ownership, or keep them in git and review changes |
 | Change over time | Two years at a time (Year in "by" for a trend) | Multi-year change, compound growth |
-| Typed questions | 52-question eval; accuracy on unusual phrasing unknown | Grow the eval from real questions people ask; log rejected answers (locally) to improve the prompt |
+| Typed questions | 71-question eval; accuracy on unusual phrasing unknown | Grow the eval from real questions people ask; log rejected answers (locally) to improve the prompt |
 | Maps | States only; Ladakh blank for labour data | District boundaries if district data arrives |
 | Data | 7 CSVs, two sources | New sources need a model entry and, for cross-source use, a shared key in `rules.cross_source` |
 
