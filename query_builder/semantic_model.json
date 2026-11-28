@@ -1,7 +1,7 @@
 {
   "version": 2,
   "rules": {
-    "max_by": 3,
+    "max_by": 4,
     "condition_ops": {
       ">": "more than",
       ">=": "at least",
@@ -40,6 +40,9 @@
         },
         "region": {
           "key": "region"
+        },
+        "state_status": {
+          "key": "state_status"
         }
       },
       "year_note": "Labour data is from {plfs} and school data from {udise}; the sources have no year in common."
@@ -93,8 +96,16 @@
       },
       "share": {
         "label": "Share of total",
-        "description": "Each row as a percentage of the total across one category, e.g. each school management's share of enrolment. Works for counts only.",
-        "label_template": "{label}: share (%)"
+        "description": "Each row as a percentage of the total across one category, e.g. each state's % of the India total, or each school management's % of the total for all managements. Works for counts only.",
+        "label_template": "{label}: % of {total}"
+      },
+      "ratio": {
+        "label": "Ratio",
+        "description": "Divide one number in Show by another, both for the same row (e.g. each state's casual workers ÷ that state's regular wage workers), as a ratio or as a %. Worked out from the totals, so it is exact.",
+        "label_template": "{a} ÷ {b}{row}",
+        "percent_template": "{a} as % of {b}{row}",
+        "decimals": 2,
+        "row_template": " (same {by})"
       }
     }
   },
@@ -191,7 +202,8 @@
       },
       "leaf_sql": "state_code <> 0",
       "description": "State or union territory. When State is not used, figures are for all of India.",
-      "by_phrase": "state"
+      "by_phrase": "state",
+      "share_total": "the India total"
     },
     "region": {
       "label": "Region",
@@ -214,6 +226,7 @@
         "South"
       ],
       "by_phrase": "region",
+      "share_total": "the India total",
       "phrases": {
         "North": "northern India",
         "Central": "central India",
@@ -255,6 +268,7 @@
       ],
       "description": "Rural or urban.",
       "by_phrase": "area",
+      "share_total": "the rural + urban total",
       "phrases": {
         "Rural": "in rural areas",
         "Urban": "in urban areas"
@@ -280,6 +294,7 @@
       },
       "description": "Women or men.",
       "by_phrase": "sex",
+      "share_total": "the total for women and men",
       "phrases": {
         "Female": "women",
         "Male": "men"
@@ -302,7 +317,8 @@
         "General"
       ],
       "description": "Scheduled Castes (SC), Scheduled Tribes (ST), Other Backward Classes (OBC), General.",
-      "by_phrase": "social group"
+      "by_phrase": "social group",
+      "share_total": "the total for all social groups"
     },
     "age_group": {
       "label": "Age group",
@@ -356,6 +372,7 @@
       ],
       "description": "Highest general education level completed.",
       "by_phrase": "education level",
+      "share_total": "the total for all education levels",
       "phrases": {
         "Not Literate": "who are not literate",
         "Literate up to Primary": "educated up to primary level",
@@ -383,6 +400,7 @@
       ],
       "description": "Who runs the school.",
       "by_phrase": "school management",
+      "share_total": "the total for all managements",
       "phrases": {
         "State Government": "state government",
         "Central Government": "central government",
@@ -408,6 +426,7 @@
       ],
       "description": "Co-educational, girls-only or boys-only school.",
       "by_phrase": "school type",
+      "share_total": "the total for all school types",
       "phrases": {
         "Co-Ed": "co-educational",
         "Girls": "girls'",
@@ -443,7 +462,37 @@
         "Higher Secondary": "higher secondary"
       },
       "by_phrase": "school level",
+      "share_total": "the total for all school levels",
       "description": "Schools grouped by the highest class they teach (UDISE+ school category), not by the pupils' grade: a pupil in class 3 at a school that runs to class 12 counts under Higher secondary. The four levels add up to the total."
+    },
+    "state_status": {
+      "label": "State / UT",
+      "column": "state_status",
+      "sources": [
+        "plfs",
+        "udise"
+      ],
+      "lookup": {
+        "table": "dim_state",
+        "key": "state_code",
+        "via": "state",
+        "note": "states added up, and union territories added up"
+      },
+      "order": [
+        "State",
+        "Union territory"
+      ],
+      "value_labels": {
+        "State": "States",
+        "Union territory": "Union territories"
+      },
+      "by_phrase": "state/UT group",
+      "share_total": "the India total",
+      "phrases": {
+        "State": "the states",
+        "Union territory": "the union territories"
+      },
+      "description": "Whether a state or a union territory (UT), grouping the states and the UTs. Status as of 2024, used for every year (Jammu & Kashmir and Ladakh count as UTs). Counts are added up across them and rates recalculated from them."
     }
   },
   "measures": {
@@ -539,6 +588,46 @@
       "sql": "sum(unemployed)",
       "description": "People looking for work but not working.",
       "phrase": "the number of unemployed people",
+      "additive": true
+    },
+    "non_workers": {
+      "label": "Non-workers",
+      "source": "plfs",
+      "unit": "persons",
+      "format": "count",
+      "sql": "sum(non_workers)",
+      "description": "People neither working nor looking for work (outside the labour force).",
+      "phrase": "the number of non-workers",
+      "additive": true
+    },
+    "self_employed": {
+      "label": "Self-employed people",
+      "source": "plfs",
+      "unit": "persons",
+      "format": "count",
+      "sql": "sum(self_employed)",
+      "description": "Workers who are self-employed (own-account workers, employers and unpaid family helpers).",
+      "phrase": "the number of self-employed people",
+      "additive": true
+    },
+    "regular_workers": {
+      "label": "Regular wage workers",
+      "source": "plfs",
+      "unit": "persons",
+      "format": "count",
+      "sql": "sum(regular_workers)",
+      "description": "Workers in regular salaried or wage jobs.",
+      "phrase": "the number of regular wage workers",
+      "additive": true
+    },
+    "casual_workers": {
+      "label": "Casual workers",
+      "source": "plfs",
+      "unit": "persons",
+      "format": "count",
+      "sql": "sum(casual_workers)",
+      "description": "Workers doing casual labour.",
+      "phrase": "the number of casual workers",
       "additive": true
     },
     "enrolment": {
@@ -783,6 +872,29 @@
           "dir": "desc"
         }
       }
+    },
+    {
+      "title": "Where are there more casual workers than regular ones?",
+      "spec": {
+        "show": [
+          "casual_workers",
+          "regular_workers"
+        ],
+        "by": [
+          "state"
+        ],
+        "filters": {},
+        "conditions": [],
+        "calc": {
+          "type": "ratio",
+          "of": "casual_workers",
+          "to": "regular_workers"
+        },
+        "sort": {
+          "field": "casual_workers",
+          "dir": "desc"
+        }
+      }
     }
   ],
   "map": {
@@ -801,7 +913,9 @@
     "no_data_notes": [
       {
         "state_code": 37,
-        "sources": ["plfs"],
+        "sources": [
+          "plfs"
+        ],
         "text": "Ladakh: the labour survey data has no separate figure (it was part of Jammu & Kashmir until 2019)."
       }
     ]

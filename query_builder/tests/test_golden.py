@@ -223,3 +223,67 @@ def test_school_level_matches_the_level_columns(run, con):
     want = dict(ref(con, """SELECT state_name, enrolment_secondary FROM udise_state
                             WHERE state_code <> 0 AND sector = 'All' AND management = 'All' AND school_type = 'All'"""))
     assert {r["state"]: r["enrolment"] for r in rows} == want
+
+
+GROUPS = ["non_workers", "self_employed", "regular_workers", "casual_workers", "unemployed"]
+
+
+def test_groups_as_percent_of_population_add_up_to_100(run, con):
+    # non-workers + self-employed + regular + casual + unemployed = the whole population, in every state:
+    # each built as Calculate -> Ratio (group / Population, as a %), the way a user drags it
+    shares = {}
+    for g in GROUPS:
+        rows, out = run(spec(show=[g, "population"], by=["state"], filters={"year": ["2023-24"]},
+                             calc={"type": "ratio", "of": g, "to": "population", "as": "percent"}))
+        shares[g] = {r["state"]: r[g] for r in rows}
+    states = shares[GROUPS[0]]
+    assert len(states) >= 30
+    for st in states:
+        assert sum(shares[g][st] for g in GROUPS) == pytest.approx(100, abs=0.05), st   # each rounded to 2 decimals
+    rows, _ = run(spec(show=["non_workers", "population", "lfpr"], filters={"year": ["2023-24"]},
+                       calc={"type": "ratio", "of": "non_workers", "to": "population", "as": "percent"}))
+    raw = con.execute("""select 100 * non_workers / total_population from plfs_india where year = '2023-24'
+                         and age_group = '15+' and sex = 'All' and sector = 'All' and social_group = 'All'""").fetchone()
+    assert rows[0]["non_workers"] == pytest.approx(raw[0], abs=0.01)
+    assert rows[0]["non_workers"] == pytest.approx(100 - rows[0]["lfpr"], abs=0.02)   # outside the labour force
+
+
+def test_ratio_matches_the_counts(run, con):
+    rows, out = run(spec(show=["casual_workers", "regular_workers"], by=["state"], filters={"year": ["2023-24"]},
+                         calc={"type": "ratio"}))
+    raw = dict(con.execute("""select state_name, casual_workers / regular_workers from plfs_state
+                              where year = '2023-24' and age_group = '15+' and sex = 'All' and sector = 'All'
+                              and social_group = 'All' and state_code <> 0""").fetchall())
+    assert len(rows) == len(raw) >= 30
+    for r in rows:
+        assert r["casual_workers"] == pytest.approx(raw[r["state"]], abs=0.005), r["state"]
+    assert rows[0]["state"] == "Bihar"   # the highest ratio comes first
+
+
+def test_four_categories_match_the_source_rows(run, con):
+    # "SC, ST and OBC men and women, rural and urban, among casual, regular and self-employed workers, in
+    # three years": one row per year x group x sex x area, each equal to that row of plfs_india
+    years, groups = ["2011-12", "2017-18", "2023-24"], ["SC", "ST", "OBC"]
+    rows, out = run(spec(show=["casual_workers", "regular_workers", "self_employed"],
+                         by=["year", "social_group", "sex", "sector"],
+                         filters={"year": years, "social_group": groups}))
+    raw = {r[:4]: r[4:] for r in con.execute("""
+        select year, social_group, sex, sector, casual_workers, regular_workers, self_employed from plfs_india
+        where age_group = '15+' and sex <> 'All' and sector <> 'All'
+        and social_group in ('SC', 'ST', 'OBC') and year in ('2011-12', '2017-18', '2023-24')""").fetchall()}
+    assert len(rows) == len(raw) == 3 * 3 * 2 * 2
+    for r in rows:
+        want = raw[(r["year"], r["social_group"], r["sex"], r["sector"])]
+        assert [r["casual_workers"], r["regular_workers"], r["self_employed"]] == pytest.approx(want, abs=0.5)
+
+
+def test_states_and_union_territories_add_up_to_the_states(run, con):
+    rows, out = run(spec(show=["population", "teachers"], by=["state_status"]))
+    got = {r["state_status"]: r for r in rows}
+    assert set(got) == {"State", "Union territory"}
+    plfs = dict(con.execute("""select d.state_status, sum(p.total_population) from plfs_state p join dim_state d using (state_code)
+                               where p.year = (select max(year) from plfs_state) and p.age_group = '15+' and p.sex = 'All'
+                               and p.sector = 'All' and p.social_group = 'All' and p.state_code <> 0 group by 1""").fetchall())
+    for k, v in plfs.items():
+        assert got[k]["population"] == pytest.approx(v, abs=1), k   # counts are rounded to whole people
+    assert got["Union territory"]["population"] < got["State"]["population"]

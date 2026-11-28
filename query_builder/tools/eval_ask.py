@@ -16,6 +16,10 @@ show = lambda o, *m: set(m) <= set(S(o).get("show", []))
 by = lambda o, *d: set(d) <= set(S(o).get("by", []))
 flt = lambda o, k, *v: set(v) <= set(S(o).get("filters", {}).get(k, []))
 calc = lambda o, t: (S(o).get("calc") or {}).get("type") == t
+byx = lambda o, *d: set(d) == set(S(o).get("by", []))
+only = lambda o, k, *v: set(v) == set(S(o).get("filters", {}).get(k, []))
+Y3 = ("2011-12", "2017-18", "2023-24")
+W3 = ("casual_workers", "regular_workers", "self_employed")
 ok = lambda o: o["spec"] is not None and o["problem"] is None
 
 CASES = [
@@ -48,6 +52,31 @@ CASES = [
  ("states where the pupil teacher ratio in secondary schools is above 30", lambda o: ok(o) and show(o,"pupil_teacher_ratio") and by(o,"state") and flt(o,"school_level","Secondary") and any(c["value"]==30 for c in S(o).get("conditions",[]))),
  ("what is the crime rate in Delhi", lambda o: o["spec"] is None),
  ("percentage of India's unemployed who live in each state", lambda o: ok(o) and show(o,"unemployed") and by(o,"state") and calc(o,"share")),
+ ("What is the percentage of non-worker, regular worker, unemployed and self-emploted to the total population", lambda o: ok(o) and show(o,"non_workers","regular_workers","unemployed","self_employed","population") and calc(o,"ratio") and S(o)["calc"].get("to")=="population" and S(o)["calc"].get("as")=="percent"),
+ ("how many casual workers are there in each state", lambda o: ok(o) and show(o,"casual_workers") and by(o,"state")),
+ ("share of women who are not in the labour force, by state", lambda o: ok(o) and by(o,"state") and flt(o,"sex","Female") and (show(o,"lfpr") or (calc(o,"ratio") and S(o)["calc"].get("of")=="non_workers" and S(o)["calc"].get("to")=="population"))),
+ ("the ratio of casual worker to regular worker in each state", lambda o: ok(o) and calc(o,"ratio") and by(o,"state") and S(o)["calc"].get("of")=="casual_workers" and S(o)["calc"].get("to")=="regular_workers"),
+ ("students enrolled per person aged 15-29, by state", lambda o: ok(o) and calc(o,"ratio") and show(o,"enrolment","population") and by(o,"state") and S(o)["calc"].get("of")=="enrolment"),
+ ("unemployed people as a percentage of workers among women, by region", lambda o: ok(o) and calc(o,"ratio") and S(o)["calc"].get("of")=="unemployed" and S(o)["calc"].get("to")=="workers" and S(o)["calc"].get("as")=="percent" and by(o,"region") and flt(o,"sex","Female")),
+ ("show me the counts of casual workers, regular workers and self-employed in the years 2011-12, 2017-18 and 2023-24", lambda o: ok(o) and show(o,*W3) and byx(o,"year") and only(o,"year",*Y3)),
+ ("show me the counts of SC, ST, OBC among casual workers, regular workers and self-employed in the years 2011-12, 2017-18 and 2023-24", lambda o: ok(o) and show(o,*W3) and byx(o,"year","social_group") and only(o,"year",*Y3) and only(o,"social_group","SC","ST","OBC")),
+ ("show me the counts of SC, ST, OBC men and women among casual workers, regular workers and self-employed in 2011-12, 2017-18 and 2023-24", lambda o: ok(o) and show(o,*W3) and byx(o,"year","social_group","sex") and only(o,"year",*Y3) and only(o,"social_group","SC","ST","OBC")),
+ ("show me the counts of SC, ST, OBC in rural and urban India in the years 2011-12, 2017-18, 2023-24", lambda o: ok(o) and S(o)["show"]==["population"] and byx(o,"year","social_group","sector") and only(o,"year",*Y3) and only(o,"social_group","SC","ST","OBC")),
+ ("SC, ST and OBC men and women in rural and urban areas: casual workers, regular workers and self-employed in 2011-12, 2017-18 and 2023-24", lambda o: ok(o) and show(o,*W3) and byx(o,"year","social_group","sex","sector") and only(o,"year",*Y3) and only(o,"social_group","SC","ST","OBC")),
+ # one table at a time, and across tables (labour + schools)
+ ("how has India's labour force participation changed since 1999-00", lambda o: ok(o) and show(o,"lfpr") and not by(o,"state") and (by(o,"year") or calc(o,"change"))),
+ ("female unemployment by education level in India", lambda o: ok(o) and show(o,"unemployment_rate") and byx(o,"education") and flt(o,"sex","Female")),
+ ("how has the employment rate changed in UP over the years", lambda o: ok(o) and show(o,"wpr") and by(o,"year") and only(o,"state","Uttar Pradesh")),
+ ("unemployment among graduates in each state", lambda o: ok(o) and show(o,"unemployment_rate") and by(o,"state") and only(o,"education","Graduate and Above")),
+ ("number of teachers in private unaided schools in each state", lambda o: ok(o) and show(o,"teachers") and by(o,"state") and only(o,"management","Private Unaided")),
+ ("pupil teacher ratio in rural higher secondary schools, by state", lambda o: ok(o) and show(o,"pupil_teacher_ratio") and by(o,"state") and only(o,"school_level","Higher Secondary") and only(o,"sector","Rural")),
+ ("casual workers by region", lambda o: ok(o) and show(o,"casual_workers") and byx(o,"region")),
+ ("compare youth unemployment with students per school in each state", lambda o: ok(o) and show(o,"unemployment_rate","students_per_school") and by(o,"state") and only(o,"age_group","15-29")),
+ ("female labour force participation and number of schools, rural vs urban", lambda o: ok(o) and show(o,"lfpr","schools") and byx(o,"sector") and flt(o,"sex","Female")),
+ ("unemployment rate in states vs union territories", lambda o: ok(o) and show(o,"unemployment_rate") and byx(o,"state_status")),
+ ("pupil teacher ratio in each union territory", lambda o: ok(o) and show(o,"pupil_teacher_ratio") and by(o,"state") and only(o,"state_status","Union territory")),
+ ("female LFPR and teachers in states and UTs", lambda o: ok(o) and show(o,"lfpr","teachers") and by(o,"state_status") and flt(o,"sex","Female")),
+ ("teachers and unemployment rate over the years", lambda o: o["spec"] is None or o["problem"] is None),   # can't be combined by year: must not come back broken
 ]
 
 m = load_model(); con = open_db(); v, l = discover_values(con, m)

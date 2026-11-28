@@ -14,7 +14,7 @@ from compiler import Compiler, SpecError, discover_values, load_model, lit
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
 OPS_ALLOWED = {">", ">=", "<", "<=", "="}
-CALC_KINDS = {"change", "share"}   # calculations compiler.py knows how to build
+CALC_KINDS = {"change", "share", "ratio"}   # calculations compiler.py knows how to build
 REQUIRED = {
     "dimension": ["label", "column", "sources", "by_phrase", "description"],
     "measure": ["label", "source", "unit", "format", "sql", "phrase", "description"],
@@ -218,8 +218,22 @@ def check_model(model, con):
             c = ch.get("change", {}).get(fmt)
             if not c or c.get("kind") not in ("difference", "percent") or "{label}" not in c.get("label", ""):
                 err(f"rules.calculations.change.change.{fmt}: needs kind (difference/percent) and a label with {{label}}")
-    if "share" in calcs and "{label}" not in calcs["share"].get("label_template", ""):
-        err("rules.calculations.share: label_template needs {label}")
+    if "share" in calcs:
+        if "{label}" not in calcs["share"].get("label_template", ""):
+            err("rules.calculations.share: label_template needs {label}")
+        # a share column says what it is a % of ("the India total"); without it the reader has to guess
+        for did, d in dims.items():
+            if not d.get("not_additive") and d.get("kind") != "time" and not d.get("share_total"):
+                warn(f"dimension {did}: no share_total, so a share across it is labelled '% of the total'")
+    if "ratio" in calcs:
+        rc = calcs["ratio"]
+        for key in ("label_template", "percent_template"):
+            if "{a}" not in str(rc.get(key, "")) or "{b}" not in str(rc.get(key, "")):
+                err(f"rules.calculations.ratio: {key} needs {{a}} and {{b}}")
+        if "row_template" in rc and "{by}" not in str(rc["row_template"]):
+            err("rules.calculations.ratio: row_template needs {by}")
+        if not isinstance(rc.get("decimals"), int) or not 0 <= rc["decimals"] <= 6:
+            err("rules.calculations.ratio: decimals must be a whole number from 0 to 6")
     for mid, m in meas.items():
         if m.get("additive") and not str(m.get("sql", "")).strip().lower().startswith("sum("):
             err(f"measure {mid}: marked additive but its formula isn't a plain sum(...)")

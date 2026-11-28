@@ -8,7 +8,7 @@ Every table and column name is **lowercase snake_case**.
 ```sh
 cd RAI
 python3 -m venv .venv && .venv/bin/pip install duckdb     # once
-.venv/bin/python warehouse/build_duckdb.py                # ~3 s; rebuilds rai.duckdb and runs 36 checks
+.venv/bin/python warehouse/build_duckdb.py                # ~3 s; rebuilds rai.duckdb and runs 37 checks
 ```
 
 The build fails (exit code 1) if any check fails: row counts, unique keys, unmapped states,
@@ -23,6 +23,10 @@ con.sql("SELECT * FROM v_state_labour_and_schools WHERE sector = 'All' ORDER BY 
 ```
 
 Or with the DuckDB CLI: `duckdb warehouse/rai.duckdb`.
+
+To see what is in every column (each text or code column's values with row counts; each number
+column's range), run `.venv/bin/python warehouse/show_values.py`, or name tables:
+`.venv/bin/python warehouse/show_values.py plfs_india plfs_state`.
 
 ## Conventions
 
@@ -56,7 +60,8 @@ territories (Daman & Diu, Dadra & Nagar Haveli). UDISE reports them as one merge
 ### `dim_state`
 
 `state_code`, `state_name`, `plfs_state_names`, `udise_state_name`, `is_union_territory` (2024 status),
-`in_plfs`, `in_udise`, `region`. Code 0 is India (no region). Ladakh (37) is UDISE only. Code 26 does not exist.
+`in_plfs`, `in_udise`, `region`, `state_status` (`State` or `Union territory`, from the UT flag; the
+question builder's State / UT category). Code 0 is India (no region or status). Ladakh (37) is UDISE only. Code 26 does not exist.
 
 `region` follows India's Zonal Councils: North (J&K, Himachal Pradesh, Punjab, Chandigarh, Haryana, Delhi,
 Rajasthan, Ladakh), Central (Uttarakhand, Uttar Pradesh, Chhattisgarh, Madhya Pradesh), East (Bihar,

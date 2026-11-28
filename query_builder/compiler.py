@@ -9,7 +9,8 @@ Spec shape:
       "sort":       {"field": "unemployment_rate", "dir": "desc"},   # optional
       "top":        10,                                               # optional
       "calc":       {"type": "change", "from": "2017-18", "to": "2023-24"}   # optional, or
-                    {"type": "share", "across": "management"}
+                    {"type": "share", "across": "management"}   # or
+                    {"type": "ratio", "of": "casual_workers", "to": "regular_workers", "as": "ratio"}  # or "percent"
     }
 
 Every rule comes from the model (semantic_model.json):
@@ -21,13 +22,14 @@ Every rule comes from the model (semantic_model.json):
     summed over its leaf rows instead of using the total row
   * sources combine only on the dimensions in rules.cross_source, each side keeping its own filters
   * calculations (rules.calculations) wrap the question: 'change' compares two years side by side,
-    'share' gives each row as a % of the total across one category (counts only). Conditions and
+    'share' gives each row as a % of the total across one category (counts only), 'ratio' divides one
+    number in Show by another (worked out from the sums, not from rounded figures). Conditions and
     sorting then apply to the calculated column.
 
 check() is the single place that decides whether fields can be combined; the UI asks the server
 (availability()) instead of repeating these rules in JavaScript.
 """
-import json, os
+import json, os, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -47,6 +49,10 @@ def lit(v):
 
 def ident(s):
     return '"' + s.replace('"', '""') + '"'
+
+
+def plural(w):
+    return w + "es" if re.search(r"(s|x|sh|ch)$", w) else w + "s"
 
 
 def join_words(words, last="and"):
@@ -172,6 +178,15 @@ class Compiler:
             across = calc.get("across")
             if across in by and self.dims[across].get("not_additive"):
                 return self.dims[across]["not_additive"]
+        elif kind == "ratio":
+            if len(show) < 2:
+                return (f"'{cfg['label']}' needs two numbers in Show to divide one by the other, "
+                        f"such as Casual workers and Regular wage workers.")
+            for key in ("of", "to"):
+                if calc.get(key) and calc[key] not in show:
+                    return f"'{cfg['label']}' uses a number that isn't in Show."
+            if calc.get("of") and calc.get("of") == calc.get("to"):
+                return f"'{cfg['label']}' needs two different numbers."
         return None
 
     def availability(self, spec):
@@ -236,11 +251,11 @@ class Compiler:
             sort = None
         top = spec.get("top")
         top = int(top) if top else None
-        calc = self._normalise_calc(spec["calc"], by, sources) if spec.get("calc") else None
+        calc = self._normalise_calc(spec["calc"], show, by, sources) if spec.get("calc") else None
         return dict(show=show, by=by, filters=filters, conditions=clean_conditions, sort=sort, top=top,
                     sources=sources, cross=is_cross, calc=calc), notes
 
-    def _normalise_calc(self, calc, by, sources):
+    def _normalise_calc(self, calc, show, by, sources):
         """Fill in defaults and check the parts check() leaves for when the question is complete."""
         kind = calc["type"]
         cfg = self.calcs[kind]
@@ -256,6 +271,10 @@ class Compiler:
                 raise SpecError("Pick two different years to compare.")
             a, b = sorted((a, b))
             return dict(type=kind, **{"from": a, "to": b})
+        if kind == "ratio":
+            of = calc.get("of") if calc.get("of") in show else show[0]
+            to = calc.get("to") if calc.get("to") in show and calc.get("to") != of else next(m for m in show if m != of)
+            return dict(type=kind, of=of, to=to, **{"as": "percent" if calc.get("as") == "percent" else "ratio"})
         ok = self.share_dims(by)
         if not ok:
             raise SpecError(f"'{cfg['label']}' needs a category in 'by' to share the total across, "
@@ -310,7 +329,8 @@ class Compiler:
                     year_used = vals[0] if len(vals) == 1 else "several years"
             elif total_sql and dim in via_used:
                 where.append(d.get("leaf_sql") or f"{col} <> {lit(d['total']['value'])}")
-                notes.append(f"{prefix}{self.dims[via_used[dim]]['label']}: added up across its states "
+                lk = self.dims[via_used[dim]]
+                notes.append(f"{prefix}{lk['label']}: {lk['lookup'].get('note', 'added up across its states')} "
                              f"(rates recalculated from counts).")
             elif total_sql:
                 where.append(total_sql)
@@ -333,14 +353,58 @@ class Compiler:
     # ------------------------------------------------------------ compile
     def compile(self, spec):
         s, notes = self.normalise(spec)
-        if s["calc"]:
+        if s["calc"] and s["calc"]["type"] != "ratio":
             return self._compile_calc(s, notes)
-        columns = [dict(id=d, label=self.dims[d]["label"], kind="dim") for d in s["by"]] + \
-                  [dict(id=m, label=self.measure_label(m), kind="measure", format=self.meas[m]["format"],
-                        unit=self.meas[m]["unit"]) for m in s["show"]]
+        r = self._ratio(s)
+        columns = [dict(id=d, label=self.dims[d]["label"], kind="dim") for d in s["by"]]
+        for m in s["show"]:
+            col = dict(id=m, label=self.measure_label(m), kind="measure", format=self.meas[m]["format"],
+                       unit=self.meas[m]["unit"])
+            if r and m == r["of"]:   # the ratio takes the number's id, so conditions and sorting apply to it
+                col.update(id=f"{m}@value", measure=m, role="value")
+            elif r and m == r["to"]:   # an input to the ratio: in the table, not what the chart is about
+                col.update(measure=m, role="value")
+            columns.append(col)
+        if r:
+            columns.append(dict(id=r["of"], label=r["label"], kind="measure", format=r["format"], unit=r["unit"],
+                                decimals=r["decimals"], measure=r["of"], role="ratio"))
+            a, b = self.meas[r["of"]]["label"], self.meas[r["to"]]["label"]
+            same = f", both for the same {join_words(self.dims[d]['by_phrase'] for d in s['by'])}" if s["by"] else ""
+            notes.append(f"Ratio: {a} ÷ {b}" + (" × 100" if r["as"] == "percent" else "") + same
+                         + ", worked out from the totals, not from the rounded figures.")
         used_sources = []
         sql = self._cross(s, notes, used_sources) if s["cross"] else self._single(s, notes, used_sources)
-        return dict(sql=sql, columns=columns, notes=notes, sources=used_sources)
+        return dict(sql=sql, columns=columns, notes=notes, sources=used_sources, calc=s["calc"])
+
+    def _ratio(self, s):
+        """The ratio calculation's settings and column label, or None."""
+        calc = s.get("calc")
+        if not calc or calc["type"] != "ratio":
+            return None
+        cfg = self.calcs["ratio"]
+        a, b = self.meas[calc["of"]]["label"], self.meas[calc["to"]]["label"]
+        pct = calc["as"] == "percent"
+        row = self.ratio_row(s["by"])
+        return dict(calc, label=(cfg["percent_template"] if pct else cfg["label_template"]).format(a=a, b=b, row=row),
+                    format="pct" if pct else "ratio", unit="%" if pct else "",
+                    decimals=self.formats["pct"]["decimals"] if pct else cfg["decimals"])
+
+    def ratio_row(self, by):
+        """' (same state)': both figures of a ratio come from the same row. Nothing when there is one row."""
+        if not by:
+            return ""
+        return self.calcs["ratio"].get("row_template", "").format(by=join_words(self.dims[d]["by_phrase"] for d in by))
+
+    def _ratio_sql(self, r, expr):
+        """expr(mid) is how each number is written at this point of the query."""
+        a = expr(r["of"])
+        a = a if re.fullmatch(r"\w+(\([^()]*\))?", a) else f"({a})"   # brackets only around a formula
+        return f"{'100.0 * ' if r['as'] == 'percent' else ''}{a} / nullif({expr(r['to'])}, 0)"
+
+    def _measure_sql(self, s, mid, expr):
+        """A number as conditions see it: the ratio for the ratio's number, otherwise the number itself."""
+        r = self._ratio(s)
+        return self._ratio_sql(r, expr) if r and mid == r["of"] else expr(mid)
 
     def _round(self, expr, mid):
         return f"round({expr}, {self.formats[self.meas[mid]['format']]['decimals']})"
@@ -385,6 +449,10 @@ class Compiler:
             alias = ident(self.measure_label(mid))
             select.append(f"{self._round(self.meas[mid]['sql'], mid)} AS {alias}")
             aliases[mid] = alias
+        r = self._ratio(s)
+        if r:
+            select.append(f"round({self._ratio_sql(r, lambda m: self.meas[m]['sql'])}, {r['decimals']}) AS {ident(r['label'])}")
+            aliases[r["of"]] = ident(r["label"])
         sql = "SELECT " + ",\n       ".join(select) + "\n" + self.from_clause(table["name"], used)
         if where:
             sql += "\nWHERE " + "\n  AND ".join(where)
@@ -392,7 +460,8 @@ class Compiler:
             sql += "\nGROUP BY " + ", ".join(self.dims[d]["column"] for d in s["by"])
         if s["conditions"]:
             sql += "\nHAVING " + "\n   AND ".join(
-                f"{self.meas[c['measure']]['sql']} {c['op']} {c['value']:g}" for c in s["conditions"])
+                f"{self._measure_sql(s, c['measure'], lambda m: self.meas[m]['sql'])} {c['op']} {c['value']:g}"
+                for c in s["conditions"])
         return self._tail(sql, s, aliases) if tail else sql
 
     def _cross(self, s, notes, used_sources, tail=True):
@@ -438,6 +507,10 @@ class Compiler:
             alias = ident(self.measure_label(mid))
             select.append(f"{self._round(mid, mid)} AS {alias}")
             aliases[mid] = alias
+        r = self._ratio(s)
+        if r:
+            select.append(f"round({self._ratio_sql(r, lambda m: m)}, {r['decimals']}) AS {ident(r['label'])}")
+            aliases[r["of"]] = ident(r["label"])
         body = "SELECT " + ",\n       ".join(select) + "\n" + join
         for lk in lookups:
             body += "\n" + lk
@@ -445,7 +518,8 @@ class Compiler:
             return ctes, body
         sql = "WITH " + ",\n".join(ctes) + "\n" + body
         if s["conditions"]:
-            sql += "\nWHERE " + "\n  AND ".join(f"{c['measure']} {c['op']} {c['value']:g}" for c in s["conditions"])
+            sql += "\nWHERE " + "\n  AND ".join(f"{self._measure_sql(s, c['measure'], lambda m: m)} {c['op']} {c['value']:g}"
+                                              for c in s["conditions"])
         return self._tail(sql, s, aliases)
 
     # ------------------------------------------------------------ calculations
@@ -519,11 +593,12 @@ class Compiler:
                 u["year"] = f"{a} and {b}"
         else:
             across = calc["across"]
+            total = self.dims[across].get("share_total", "the total")   # "the India total": what the % is of
             part = [ident(self.dims[d]["label"]) for d in by if d != across]
             over = f"PARTITION BY {', '.join(part)}" if part else ""
             for mid in s["show"]:
                 m, label = self.meas[mid], self.measure_label(mid)
-                slabel = cfg["label_template"].format(label=m["label"])
+                slabel = cfg["label_template"].format(label=m["label"], total=total)
                 sel += [ident(label), f"round(100.0 * {ident(label)} / nullif(sum({ident(label)}) OVER ({over}), 0), "
                                       f"{self.formats['pct']['decimals']}) AS {ident(slabel)}"]
                 aliases[mid] = ident(slabel)
@@ -532,8 +607,9 @@ class Compiler:
                             dict(id=mid, label=slabel, kind="measure", format="pct", unit="%", measure=mid, role="share")]
             ctes.append("calc AS (\n  SELECT " + ",\n         ".join(sel) + "\n  FROM base\n)")
             within = [self.dims[d]["by_phrase"] for d in by if d != across]
-            notes.append(f"Share: each {self.dims[across]['by_phrase']}'s % of the total"
-                         + (f" within each {join_words(within)}" if within else "") + ".")
+            bp = self.dims[across]["by_phrase"]
+            notes.append(f"Share: each {bp}'s % of {total} (each number's own total: all {plural(bp)} added up)"
+                         + (f", within each {join_words(within)}" if within else "") + ".")
             if picked:
                 notes.append(f"Shares are of the total for every {self.dims[across]['by_phrase']}; "
                              f"only the ones picked are shown.")

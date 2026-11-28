@@ -199,3 +199,63 @@ def test_provider_choice(monkeypatch):
     c = make_backend("claude")
     assert isinstance(c, ClaudeBackend) and c.model == "claude-opus-5-5" and c.name == "Claude"
     assert ask.PROVIDER in ("ollama", "claude")
+
+
+def test_share_of_a_rate_is_left_off(asker):
+    # "share of women in the labour force, by state": the number picked is already that share
+    a, fake = asker(answer(show=["lfpr"], by=["state"], filters=[{"category": "sex", "values": ["Female"]}],
+                           calculation=dict(type="share", from_year="", to_year="", across="state")))
+    out = a.ask("share of women who are in the labour force, by state")
+    assert len(fake.requests) == 1 and out["problem"] is None and "calc" not in out["spec"]
+    assert "already a percentage" in out["note"]
+
+
+def test_dropped_share_takes_its_category_with_it(asker):
+    # the model moved to 'by State' but kept a share across School management: to_spec adds management to
+    # 'by' for the share, so when the share is dropped (a rate), management must go too, or the spec breaks
+    a, fake = asker(answer(show=["wpr"], by=["state"],
+                           calculation=dict(type="share", from_year="", to_year="", across="management")))
+    out = a.ask("worker population ratio by school management")
+    assert out["problem"] is None and out["spec"]["by"] == ["state"] and "calc" not in out["spec"]
+
+
+def test_trend_wins_over_a_change_with_year_in_by(asker):
+    # "how has the employment rate changed in UP over the years": year in 'by' and a change can't run together;
+    # the year-by-year breakdown is the trend asked for, so the change is dropped (not the years)
+    up = answer(show=["wpr"], by=["year"], filters=[{"category": "state", "values": ["Uttar Pradesh"]}],
+                calculation=dict(type="change", from_year="2017-18", to_year="2023-24", across=""))
+    a, fake = asker(up, up)   # the second answer: after "all years are shown, is that right?"
+    out = a.ask("how has the employment rate changed in UP over the years")
+    assert len(fake.requests) == 2 and out["problem"] is None
+    assert out["spec"]["by"] == ["year"] and "calc" not in out["spec"] and "year by year" in out["note"]
+
+
+def test_ratio_puts_both_numbers_in_show():
+    spec, _, _ = to_spec(answer(show=["casual_workers"], by=["state"],
+                                calculation=dict(type="ratio", from_year="", to_year="", across="",
+                                                 ratio_of="casual_workers", ratio_to="regular_workers",
+                                                 ratio_as_percent=False)))
+    assert spec["show"] == ["casual_workers", "regular_workers"]
+    assert spec["calc"] == {"type": "ratio", "of": "casual_workers", "to": "regular_workers"}
+    spec, _, _ = to_spec(answer(show=["wpr", "lfpr"], calculation=dict(type="ratio", ratio_of="wpr", ratio_to="lfpr",
+                                                                       ratio_as_percent=True)))
+    assert spec["calc"]["as"] == "percent"
+
+
+def test_year_in_by_without_years_gets_a_second_look(asker):
+    # "counts of SC, ST, OBC in rural and urban India in 2011-12, 2017-18, 2023-24": models often put Year in 'by'
+    # and forget to filter it, which shows every year. The model is asked to look again and adds the years.
+    first = answer(show=["population"], by=["year", "social_group", "sector"],
+                   filters=[{"category": "social_group", "values": ["SC", "ST", "OBC"]}])
+    fixed = dict(first, filters=first["filters"] + [{"category": "year", "values": ["2011-12", "2017-18", "2023-24"]}])
+    a, fake = asker(first, fixed)
+    out = a.ask("show me the counts of SC, ST, OBC in rural and urban India in the years 2011-12, 2017-18, 2023-24")
+    assert len(fake.requests) == 2
+    assert "Year is in 'by' with no Year filter" in fake.requests[1]["messages"][-1]["content"]
+    assert out["spec"]["filters"]["year"] == ["2011-12", "2017-18", "2023-24"] and out["problem"] is None
+
+
+def test_years_already_filtered_need_no_second_look(asker):
+    a, fake = asker(answer(show=["lfpr"], by=["year"], filters=[{"category": "year", "values": ["2011-12", "2023-24"]}]))
+    a.ask("LFPR in 2011-12 and 2023-24")
+    assert len(fake.requests) == 1

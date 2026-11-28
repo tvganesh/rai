@@ -166,10 +166,13 @@ def load(con):
     dims, name_map = build_state_tables()
     con.execute("""CREATE TABLE dim_state (
         state_code SMALLINT PRIMARY KEY, state_name VARCHAR NOT NULL, plfs_state_names VARCHAR,
-        udise_state_name VARCHAR, is_union_territory BOOLEAN, in_plfs BOOLEAN, in_udise BOOLEAN, region VARCHAR)""")
-    con.executemany("INSERT INTO dim_state VALUES (?,?,?,?,?,?,?,?)",
+        udise_state_name VARCHAR, is_union_territory BOOLEAN, in_plfs BOOLEAN, in_udise BOOLEAN, region VARCHAR,
+        state_status VARCHAR)""")
+    con.executemany("INSERT INTO dim_state VALUES (?,?,?,?,?,?,?,?,?)",
                     [(d["state_code"], d["state_name"], "; ".join(d["plfs_state_names"]) or None, d["udise_state_name"],
-                      d["is_union_territory"], d["in_plfs"], d["in_udise"], REGION_OF.get(d["state_code"])) for d in dims])
+                      d["is_union_territory"], d["in_plfs"], d["in_udise"], REGION_OF.get(d["state_code"]),
+                      None if d["state_code"] == 0 else ("Union territory" if d["is_union_territory"] else "State"))
+                     for d in dims])
     con.execute("CREATE TABLE state_name_map (source VARCHAR, source_state_name VARCHAR, state_code SMALLINT, state_name VARCHAR)")
     con.executemany("INSERT INTO state_name_map VALUES (?,?,?,?)", name_map)
 
@@ -313,6 +316,8 @@ def checks(con):
 
     missing = con.execute("SELECT string_agg(state_name, ', ') FROM dim_state WHERE state_code <> 0 AND region IS NULL").fetchone()[0]
     check("every state has a region", missing is None, missing or "6 regions")
+    missing = con.execute("SELECT string_agg(state_name, ', ') FROM dim_state WHERE state_code <> 0 AND state_status IS NULL").fetchone()[0]
+    check("every state is marked State or Union territory", missing is None, missing or "")
 
     cols = con.execute("""SELECT table_name, column_name FROM information_schema.columns
                           WHERE column_name <> lower(column_name) OR regexp_matches(column_name, '[^a-z0-9_]')""").fetchall()

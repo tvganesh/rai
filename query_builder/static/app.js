@@ -44,11 +44,24 @@ function changeYears(s = spec) {
 const calcFrom = (s = spec) => s.calc?.from || changeYears(s).from;
 const calcTo = (s = spec) => s.calc?.to || changeYears(s).to;
 const calcAcross = (s = spec) => (shareDims(s).includes(s.calc?.across) ? s.calc.across : shareDims(s)[0]);
-/* A number's name in the current calculation: "Change in …", "Share of …", or its own label. */
+/* Ratio: which number is divided by which (the same defaults as compiler.py: the first two in Show). */
+const ratioOf = (s = spec) => (s.show.includes(s.calc?.of) ? s.calc.of : s.show[0]);
+const ratioTo = (s = spec) => (s.show.includes(s.calc?.to) && s.calc.to !== ratioOf(s) ? s.calc.to : s.show.find(m => m !== ratioOf(s)));
+const ratioPct = (s = spec) => s.calc?.as === "percent";
+/* " (same state)": both figures of a ratio come from the same row (as compiler.ratio_row) */
+const ratioRow = (s = spec) => (s.by.length && CALCS.ratio.row_template ? CALCS.ratio.row_template.replace("{by}", joinWords(s.by.map(d => D[d].by_phrase))) : "");
+function ratioLabel(s = spec, row = true) {   // row = false in a title, which already says "by State"
+  const a = MS[ratioOf(s)]?.label, b = MS[ratioTo(s)]?.label;
+  return (ratioPct(s) ? CALCS.ratio.percent_template : CALCS.ratio.label_template).replace("{a}", a).replace("{b}", b).replace("{row}", row ? ratioRow(s) : "");
+}
+/* What a share is a % of: "the India total", "the total for all managements" */
+const shareTotal = (s = spec) => D[calcAcross(s)]?.share_total || "the total";
+/* A number's name in the current calculation: "Change in …", "Share of …", the ratio, or its own label. */
 function mLabel(m, s = spec) {
   const c = calcOf(s);
   if (c?.type === "change") return `Change in ${lower1(MS[m].label)}`;
-  if (c?.type === "share") return `Share of ${lower1(MS[m].label)}`;
+  if (c?.type === "share") return CALCS.share.label_template.replace("{label}", MS[m].label).replace("{total}", shareTotal(s));
+  if (c?.type === "ratio" && m === ratioOf(s) && s.show.length > 1) return ratioLabel(s);
   return MS[m].label;
 }
 /* Unit of a condition on m: what the calculated column is measured in. */
@@ -56,6 +69,7 @@ function condUnit(m, s = spec) {
   const c = calcOf(s);
   if (c?.type === "change") { const u = CALCS.change.change[MS[m].format].unit; return u === "points" ? " points" : u; }
   if (c?.type === "share") return "%";
+  if (c?.type === "ratio" && m === ratioOf(s)) return ratioPct(s) ? "%" : "";
   return MS[m].unit === "%" ? "%" : "";
 }
 
@@ -71,6 +85,10 @@ function removeFrom(s, zone, id) {
   if (zone === "show") {
     s.show = s.show.filter(m => m !== id);
     s.conditions = s.conditions.filter(c => c.measure !== id);
+    if (s.calc?.type === "ratio") {
+      if (s.show.length < 2) s.calc = null;
+      else { if (s.calc.of === id) delete s.calc.of; if (s.calc.to === id) delete s.calc.to; }
+    }
   } else if (zone === "by") {
     s.by = s.by.filter(d => d !== id);
     if (s.calc?.across === id) delete s.calc.across;
@@ -155,6 +173,14 @@ function clickField(kind, id) {
 }
 
 /* ------------------------------------------------------------------ library */
+/* Library groups the person folded away (kept for this browser only). */
+const LIB_CLOSED = new Set((() => { try { return JSON.parse(localStorage.getItem("libClosed") || "[]"); } catch { return []; } })());
+document.addEventListener("toggle", e => {
+  const g = e.target.closest?.(".lib-group");
+  if (!g || $("#fieldSearch").value.trim()) return;
+  if (g.open) LIB_CLOSED.delete(g.dataset.group); else LIB_CLOSED.add(g.dataset.group);
+  try { localStorage.setItem("libClosed", JSON.stringify([...LIB_CLOSED])); } catch { /* private window */ }
+}, true);
 function renderLibrary() {
   const q = $("#fieldSearch").value.trim().toLowerCase();
   const match = o => !q || o.label.toLowerCase().includes(q) || (o.description || "").toLowerCase().includes(q);
@@ -162,14 +188,17 @@ function renderLibrary() {
     if (!match(o)) return "";
     const st = fieldState(kind, id);
     const tip = (o.description || "") + (st.reason ? `\n\nCan't add now: ${st.reason}` : "");
-    return `<button type="button" class="field ${kind === "measure" ? "measure" : "dim"} ${st.ok ? "" : "off"} ${st.used ? "inuse" : ""}"
+    const srcs = o.sources || [o.source];
+    const sc = srcs.includes("plfs") && srcs.includes("udise") ? "both" : srcs[0];
+    return `<button type="button" class="field ${kind === "measure" ? "measure" : "dim"} s-${sc} ${st.ok ? "" : "off"} ${st.used ? "inuse" : ""}"
       draggable="${st.ok}" data-kind="${kind}" data-id="${id}" title="${esc(tip)}" aria-disabled="${!st.ok}">
       <span class="glyph" aria-hidden="true">${kind === "measure" ? "#" : "≡"}</span>
       <span class="flabel">${esc(o.label)}</span>${st.used ? `<span class="used">${st.used}</span>` : ""}</button>`;
   };
   const group = (title, dot, items) => {
-    const html = items.join("");
-    return html ? `<div class="lib-group"><h3><span class="sdot ${dot}"></span>${title}</h3><div class="lib-list">${html}</div></div>` : "";
+    const html = items.join(""), n = items.filter(Boolean).length;
+    const open = q || !LIB_CLOSED.has(title);   // a search opens every group
+    return html ? `<details class="lib-group" data-group="${esc(title)}" ${open ? "open" : ""}><summary><h3><span class="sdot ${dot}"></span>${title}<span class="lib-n">${n}</span></h3></summary><div class="lib-list">${html}</div></details>` : "";
   };
   const measures = src => Object.entries(MS).filter(([, m]) => m.source === src).map(([id, m]) => field("measure", id, m));
   const dims = pred => Object.entries(D).filter(([, d]) => pred(d.sources)).map(([id, d]) => field("dim", id, d));
@@ -264,7 +293,7 @@ function renderCalc() {
     const r = c?.type === k ? null : why[k];
     return `<option value="${k}" ${c?.type === k ? "selected" : ""} ${r ? "disabled" : ""} title="${esc(r ? `Can't use now: ${r}` : cfg.description)}">${esc(cfg.label)}</option>`;
   }).join("");
-  $("#calcType").title = c ? CALCS[c.type].description : "Compare two years, or show each row as a share of a total.";
+  $("#calcType").title = c ? CALCS[c.type].description : "Compare two years, show each row as a share of a total, or divide one number by another.";
   const opts = $("#calcOpts"), note = $("#calcWhy");
   note.hidden = true;
   if (c?.type === "change") {
@@ -276,6 +305,11 @@ function renderCalc() {
     if (ok.length > 1) opts.innerHTML = `<label class="ctl">across <select id="calcAcross">${ok.map(d => `<option value="${d}" ${d === calcAcross() ? "selected" : ""}>${esc(D[d].label)}</option>`).join("")}</select></label>`;
     else if (ok.length) opts.innerHTML = `<span class="ctl">across ${esc(D[ok[0]].label)}</span>`;
     else { opts.innerHTML = ""; note.hidden = false; note.textContent = "Add a category to “by” to share the total across."; }
+  } else if (c?.type === "ratio") {
+    const pick = (id, v) => `<select id="${id}">${spec.show.map(m => `<option value="${m}" ${m === v ? "selected" : ""}>${esc(MS[m].label)}</option>`).join("")}</select>`;
+    opts.innerHTML = `<label class="ctl">${pick("ratioOf", ratioOf())}</label><span class="ctl" aria-hidden="true">÷</span>` +
+      `<label class="ctl"><span class="sr-only">divided by</span>${pick("ratioTo", ratioTo())}</label>` +
+      `<label class="ctl"><select id="ratioAs"><option value="ratio">as a ratio</option><option value="percent" ${ratioPct() ? "selected" : ""}>as a %</option></select></label>`;
   } else opts.innerHTML = "";
 }
 
@@ -344,6 +378,10 @@ function describe(s) {
       if (sv.length) {
         if (areaWord) { t(`${areaWord} areas`, "q-f"); t(" of "); }
         t(sv.length <= 3 ? joinWords(sv) : `${sv.length} selected states`, "q-f");
+      } else if (f("state_status").length) {
+        if (areaWord) { t(`${areaWord} areas`, "q-f"); t(" of "); }
+        t(joinWords(f("state_status").map(v => ph("state_status", v))), "q-f");
+        if (f("region").length) { t(" of "); t(joinWords(f("region").map(v => ph("region", v))), "q-f"); }
       } else if (f("region").length) {
         if (areaWord) { t(areaWord, "q-f"); t(" "); }
         t(joinWords(f("region").map(v => ph("region", v))), "q-f");
@@ -351,7 +389,11 @@ function describe(s) {
         if (areaWord) { t(areaWord, "q-f"); t(" "); }
         t("India", "q-d", "All of India. Drag State or Region into 'by' or 'for' to look at parts of India.");
       }
-    } else if (areaWord) { t(" in "); t(`${areaWord} areas`, "q-f"); }
+    } else {
+      if (areaWord) { t(" in "); t(`${areaWord} areas`, "q-f"); }
+      const ss = f("state_status");
+      if (ss.length) { t(areaWord ? " of " : " in "); t(joinWords(ss.map(v => ph("state_status", v))), "q-f"); }
+    }
   };
 
   const poss = w => w + (/s$/.test(w) ? "'" : "'s");
@@ -359,9 +401,10 @@ function describe(s) {
   else if (across) {
     t("What was ");
     const names = acrossPicked.map(v => short(across, v));
-    if (names.length === 1) { t(poss(names[0]), "q-b"); t(" share of "); }
-    else if (names.length && names.length <= 3) { t("the shares of "); t(joinWords(names), "q-b"); t(" in "); }
-    else { t(`each ${poss(D[across].by_phrase)} share`, "q-b"); t(" of "); }
+    const of = ` of ${shareTotal(s)} of `;   // say what the % is of: "each state's share of the India total of …"
+    if (names.length === 1) { t(poss(names[0]), "q-b"); t(" share" + of); }
+    else if (names.length && names.length <= 3) { t("the shares of "); t(joinWords(names), "q-b"); t(" in" + of.slice(3)); }
+    else { t(`each ${poss(D[across].by_phrase)} share`, "q-b"); t(of); }
   } else t("What was ");
   if (!src.length) {
     t("___", "q-blank", "Drag a number into Show to complete the question");
@@ -369,8 +412,15 @@ function describe(s) {
   } else {
     src.forEach((so, i) => {
       if (i) t(", alongside ");
-      const ms = s.show.filter(m => MS[m].source === so);
-      ms.forEach((m, j) => { if (j) t(j === ms.length - 1 ? " and " : ", "); t(mPhrase(m), "q-m"); });
+      let ms = s.show.filter(m => MS[m].source === so);
+      const ro = cl?.type === "ratio" ? ratioOf(s) : null, rt = ro && ratioTo(s);
+      // a ratio reads as one number: "the ratio of A to B" (B stays listed with its own source if that differs)
+      if (ro && MS[rt].source === MS[ro].source) ms = ms.filter(m => m !== rt);
+      ms.forEach((m, j) => {
+        if (j) t(j === ms.length - 1 ? " and " : ", ");
+        if (m === ro) t(ratioPct(s) ? `${mPhrase(ro)} as a percentage of ${mPhrase(rt)}` : `the ratio of ${mPhrase(ro)} to ${mPhrase(rt)}`, "q-m");
+        else t(mPhrase(m), "q-m");
+      });
       if (so === "plfs") plfsQualifier(); else udiseQualifier();
       if (!cross) place();
       time(so);
@@ -399,8 +449,9 @@ function describe(s) {
     conds.forEach((c, i) => {
       if (i) t(i === conds.length - 1 ? " and " : ", ");
       const u = condUnit(c.measure, s);
-      const v = MS[c.measure].format === "count" && !cl ? Number(c.value).toLocaleString("en-IN") : c.value;
-      const what = cl?.type === "change" ? `the change in ${mPhrase(c.measure)}` : cl?.type === "share" ? "the share" : mPhrase(c.measure);
+      const v = MS[c.measure].format === "count" && (!cl || (cl.type === "ratio" && c.measure !== ratioOf(s))) ? Number(c.value).toLocaleString("en-IN") : c.value;
+      const what = cl?.type === "change" ? `the change in ${mPhrase(c.measure)}` : cl?.type === "share" ? "the share"
+        : cl?.type === "ratio" && c.measure === ratioOf(s) ? (ratioPct(s) ? "the percentage" : "the ratio") : mPhrase(c.measure);
       t(`${what} is ${OPS[c.op]} ${v}${u}`, "q-f");
     });
   }
@@ -649,7 +700,8 @@ function showEmpty(title, text, error = false) {
   const e = $("#empty");
   e.hidden = false;
   e.className = "empty" + (error ? " error" : "");
-  e.innerHTML = `<div><span class="etitle">${title}</span>${text}</div>`;
+  const art = error ? "" : `<svg class="empty-art" viewBox="0 0 120 72" aria-hidden="true"><rect x="8" y="40" width="14" height="24" rx="3"/><rect x="30" y="26" width="14" height="38" rx="3"/><rect x="52" y="34" width="14" height="30" rx="3"/><rect x="74" y="14" width="14" height="50" rx="3"/><rect x="96" y="22" width="14" height="42" rx="3"/><path d="M15 34 L37 20 L59 28 L81 8 L103 16" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  e.innerHTML = `<div>${art}<span class="etitle">${title}</span>${text}</div>`;
   if (error) { $("#resNotes").innerHTML = ""; $("#resMeta").textContent = ""; }
 }
 
@@ -657,7 +709,7 @@ function showEmpty(title, text, error = false) {
 function fmt(col, v) {
   if (v == null) return "–";
   if (col.kind === "dim") return vlabel(col.id, v);
-  const dec = (MODEL.rules.formats[col.format] || {}).decimals ?? 2;
+  const dec = col.decimals ?? (MODEL.rules.formats[col.format] || {}).decimals ?? 2;
   const sign = col.role === "change" && v > 0 ? "+" : "";   // a change reads as a rise or a fall
   if (dec === 0) return sign + Math.round(v).toLocaleString("en-IN");
   return sign + Number(v).toFixed(dec);
@@ -665,12 +717,13 @@ function fmt(col, v) {
 const unitText = col => (col.unit === "%" ? "%" : col.unit === "points" ? " points" : "");
 function titleFor(out) {
   const cl = out.calc;
-  const ms = spec.show.map(m => (cl ? lower1(MS[m].label) : MS[m].label));
+  const ms = cl?.type === "ratio" ? [ratioLabel(spec, false), ...spec.show.filter(m => m !== ratioOf() && m !== ratioTo()).map(m => MS[m].label)]
+    : spec.show.map(m => (cl ? lower1(MS[m].label) : MS[m].label));
   const dims = out.columns.filter(c => c.kind === "dim" && (spec.filters[c.id] || []).length !== 1).map(c => c.label);
   let t = ms.length > 2 ? ms.slice(0, -1).join(", ") + " and " + ms.at(-1) : ms.join(" and ");
   if (cl?.type === "change") t = `Change in ${t}, ${cl.from} to ${cl.to}`;
-  else if (cl?.type === "share") t = `Share of ${t}`;
-  if (dims.length) t += " by " + dims.join(" and ");
+  else if (cl?.type === "share") t = `Share of ${shareTotal()}: ${t}`;
+  if (dims.length) t += " by " + (dims.length > 2 ? dims.slice(0, -1).join(", ") + " and " + dims.at(-1) : dims.join(" and "));
   const parts = Object.entries(spec.filters).filter(([d, v]) => v.length && (!spec.by.includes(d) || v.length === 1))
     .map(([d, v]) => v.length > 2 ? `${D[d].label}: ${v.length} picked` : v.map(x => String(vlabel(d, x)).replace(/\s*\(.*\)$/, "")).join(" + "));
   return t + (parts.length ? " · " + parts.join(" · ") : "");
@@ -724,12 +777,19 @@ function showTab(t) {
   if (last && !last.rows.length) $$(".pane").forEach(p => (p.hidden = true));
   if (t === "chart" && last) renderChart(last);
 }
+const FUNNEL = `<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2 3h12l-4.6 5.4V13l-2.8 1.2V8.4z" fill="currentColor"/></svg>`;
 function renderTable(out) {
   // a calculated question sorts on its calculated column (whose id is the number's id)
   const head = out.columns.map(c => {
     const key = c.measure || c.id;
     const sorted = spec.sort?.field === c.id;
-    return `<th class="${c.kind === "measure" ? "num" : ""}" data-col="${key}" title="Sort by ${esc(c.measure && c.id !== key ? mLabel(key) : c.label)}">${esc(c.label)}${sorted ? (spec.sort.dir === "desc" ? " ↓" : " ↑") : ""}</th>`;
+    // a category column gets a filter button: it opens the same picker as the chip in 'by', so the filter is
+    // part of the question (SQL, chart, map, sentence, saved questions and links all follow it)
+    const n = c.kind === "dim" ? (spec.filters[c.id] || []).length : 0;
+    const filter = c.kind === "dim" && spec.by.includes(c.id)
+      ? `<button type="button" class="th-filter${n ? " on" : ""}" data-filter="${esc(c.id)}" aria-label="Filter ${esc(c.label)}${n ? ` (${n} picked)` : ""}"
+          title="${esc(n ? `Showing ${n} of ${valuesFor(c.id).length} ${D[c.id].label.toLowerCase()} values. Click to change` : `Show only some ${D[c.id].label.toLowerCase()} values`)}">${FUNNEL}${n ? `<span>${n}</span>` : ""}</button>` : "";
+    return `<th class="${c.kind === "measure" ? "num" : ""}" data-col="${key}" title="Sort by ${esc(c.measure && c.id !== key ? mLabel(key) : c.label)}">${esc(c.label)}${sorted ? (spec.sort.dir === "desc" ? " ↓" : " ↑") : ""}${filter}</th>`;
   }).join("");
   const body = out.rows.map(r => "<tr>" + r.map((v, i) => {
     const c = out.columns[i];
@@ -741,7 +801,7 @@ function renderTable(out) {
 function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
 /* The numbers a chart is about: the calculated column of a calculation (change, share), not the values
    it was worked out from (which stay in the table and can still be picked under "Chart"). */
-const primaryOf = out => out.columns.filter(c => c.kind === "measure" && (!c.role || c.role === "change" || c.role === "share"));
+const primaryOf = out => out.columns.filter(c => c.kind === "measure" && c.role !== "value" && c.role !== "from" && c.role !== "to");
 /* Maps: State or Region splits the rows, plus at most one other category with a few values, which gives one
    map per value (side by side, on one colour scale). */
 const MAX_MAPS = () => MODEL.map?.max_maps || 6;
@@ -775,9 +835,35 @@ function chartKind(out) {
   if (display === "scatter" && nm >= 2) return "scatter";
   if (display === "bar") return "bar";
   if (dims.includes("year")) return "line";
-  if (nm >= 2 && dims.length === 1 && out.rows.length > 4) return "scatter";
-  return "bar";
+  return "bar";   // a scatter only when picked: it compares two numbers, which most questions don't ask
 }
+/* Straight-line (least-squares) fit through [x, y] points: slope b, intercept a, R², and the x range. */
+function fitLine(pts) {
+  pts = pts.filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y));
+  const n = pts.length;
+  if (n < 3) return null;
+  const mx = pts.reduce((t, p) => t + p[0], 0) / n, my = pts.reduce((t, p) => t + p[1], 0) / n;
+  let sxx = 0, sxy = 0, syy = 0;
+  for (const [x, y] of pts) { sxx += (x - mx) ** 2; sxy += (x - mx) * (y - my); syy += (y - my) ** 2; }
+  if (!sxx) return null;
+  const b = sxy / sxx, xs = pts.map(p => p[0]);
+  return { a: my - b * mx, b, r2: syy ? (sxy * sxy) / (sxx * syy) : 0, n, x0: Math.min(...xs), x1: Math.max(...xs) };
+}
+const fitWord = r2 => (r2 < 0.1 ? "almost no straight-line pattern" : r2 < 0.3 ? "a weak fit" : r2 < 0.6 ? "a moderate fit" : "a strong fit");
+/* Counts the way they are read in India: 5.32 Cr, 42.1 L, 9,870 (the table uses the same grouping). */
+function indianShort(v) {
+  const a = Math.abs(v);
+  if (a >= 1e7) return `${+(v / 1e7).toFixed(2)} Cr`;
+  if (a >= 1e5) return `${+(v / 1e5).toFixed(1)} L`;
+  return Math.round(v).toLocaleString("en-IN");
+}
+const INDIAN_AXIS = "abs(datum.value) >= 1e7 ? format(datum.value / 1e7, '.3~') + ' Cr' : abs(datum.value) >= 1e5 ? format(datum.value / 1e5, '.3~') + ' L' : format(datum.value, ',')";
+const YEAR_AXIS = "datum.value + '-' + slice('0' + ((datum.value + 1) % 100), -2)";   // 2011 -> "2011-12"
+/* How much a number moves, in its own unit: "0.42 points", "3.1 L", "1.20" */
+const plainName = c => MS[c.measure || c.id]?.label || c.label;   // "Worker population ratio", without "(%)"
+const amountOf = (m, v) => (m.format === "count" ? indianShort(Math.abs(v)) : `${Math.abs(v).toFixed(2)}${m.format === "pct" ? " points" : ""}`);
+let trendPref = null;   // the Trend line box: null = automatic (scatter, or a line chart with one line)
+
 function renderChart(out) {
   const el = $("#chart");
   if (!out || !out.rows.length || tab !== "chart") return;
@@ -787,6 +873,8 @@ function renderChart(out) {
   const primary = primaryOf(out);
   const kind = chartKind(out);
   $("#chartNote").hidden = true;
+  $("#trendWrap").hidden = true;
+  $("#pngBtn").hidden = kind === "kpi";
 
   // which measure to chart when there are several (bar/line/map); a calculation starts on its calculated column
   const wrap = $("#chartMeasureWrap");
@@ -804,7 +892,13 @@ function renderChart(out) {
   // rows -> objects with display labels for categories
   const values = out.rows.map(r => {
     const o = {};
-    cols.forEach((c, i) => { o[c.id] = c.kind === "dim" ? vlabel(c.id, r[i]) : r[i]; });
+    cols.forEach((c, i) => {
+      o[c.id] = c.kind === "dim" ? vlabel(c.id, r[i]) : r[i];
+      if (c.kind === "measure") {   // text for tooltips and bar labels: 5,32,19,990 and 5.32 Cr, not 53,219,990 and 53M
+        o[c.id + "__txt"] = r[i] == null ? "–" : fmt(c, r[i]) + unitText(c);
+        o[c.id + "__lbl"] = r[i] == null ? "" : c.format === "count" && c.role !== "change" ? indianShort(r[i]) : fmt(c, r[i]);
+      }
+    });
     return o;
   });
   const varying = dims.filter(d => new Set(values.map(v => v[d.id])).size > 1);
@@ -812,14 +906,23 @@ function renderChart(out) {
   const presentOf = id => { const p = new Set(values.map(v => v[id])); return domainFor(id).filter(v => p.has(v)); };
   const series = [1, 2, 3, 4, 5, 6, 7, 8].map(i => css(`--series-${i}`));
   const ink = css("--ink"), muted = css("--muted"), line = css("--line"), strong = css("--line-strong");
+  // several categories on one axis or in one legend: a combined label, e.g. "2011-12 · SC", in row order
+  const joined = (list, key) => {
+    if (list.length === 1) return list[0];
+    values.forEach(v => { v[key] = list.map(d => v[d.id]).join(" · "); });
+    return { id: key, label: list.map(d => d.label).join(" · "), kind: "dim" };
+  };
+  const nOf = d => new Set(values.map(v => v[d.id])).size;
   const domainFor = id => {
+    if (!D[id]) return [...new Set(values.map(v => v[id]))];
     const order = D[id].order || VALUES[id].plfs || VALUES[id].udise || [];
     const present = new Set(values.map(v => v[id]));
     const full = order.map(v => vlabel(id, v));
     return full.filter(v => present.has(v)).length === present.size ? full : [...present];
   };
-  const fmtOf = m => (m.format === "count" ? "~s" : ",.1f");
-  const tooltip = cols.map(c => ({ field: c.id, title: c.label, type: c.kind === "dim" ? "nominal" : "quantitative", ...(c.kind === "measure" ? { format: c.format === "count" ? ",.0f" : ",.2f" } : {}) }));
+  const fmtOf = m => (m.format === "count" ? "~s" : m.role === "ratio" ? ",.2~f" : ",.1~f");   // axis ticks: 60, 52.5 (no 60.0)
+  const tooltip = cols.map(c => ({ field: c.kind === "measure" ? c.id + "__txt" : c.id, title: c.label, type: "nominal" }));
+  const axisOf = (mm, extra = {}) => ({ ...(mm.format === "count" && mm.role !== "change" ? { labelExpr: INDIAN_AXIS } : { format: fmtOf(mm) }), tickCount: 6, ...extra });
   const config = {
     background: null, font: "IBM Plex Sans, system-ui, sans-serif",
     view: { stroke: null },
@@ -833,43 +936,108 @@ function renderChart(out) {
   const diverging = id => divergingScale(values.map(v => v[id]));
 
   if (kind === "line") {
-    const other = chartDims.find(d => d.id !== "year");
+    // one line per combination of the other categories; past 8 colours, a category with few values (Area,
+    // Sex) moves to the dash pattern so that colour + dash still tell every line apart
+    const others = chartDims.filter(d => d.id !== "year");
+    const combos = list => new Set(values.map(v => list.map(d => v[d.id]).join("|"))).size;
+    let dash = null, colorDims = others;
+    if (others.length > 1 && combos(others) > 8) {
+      dash = [...others].sort((a, b) => nOf(a) - nOf(b))
+        .find(d => nOf(d) <= 4 && combos(others.filter(x => x !== d)) <= 8) || null;
+      if (dash) colorDims = others.filter(d => d !== dash);
+    }
+    const other = colorDims.length ? joined(colorDims, "__series") : null;
     const colorDomain = other ? domainFor(other.id) : null;
     const useColor = other && colorDomain.length <= 8;
-    vl = {
-      width: "container", height: 320,
-      mark: { type: "line", strokeWidth: 2, point: { size: 64, filled: true } },
+    // years on a real time scale: 1999-00 to 2004-05 is five years apart, 2017-18 to 2018-19 one
+    values.forEach(v => { v.__x = parseInt(v.year, 10); });
+    const xs = [...new Set(values.map(v => v.__x))].sort((a, b) => a - b);
+    const x = { field: "__x", type: "quantitative", title: null, scale: { domain: [xs[0] - 0.5, xs.at(-1) + 0.5], nice: false, zero: false },
+                axis: { values: xs, labelExpr: YEAR_AXIS, labelAngle: 0, grid: false, labelOverlap: "greedy", labelFlush: false } };
+    const color = useColor ? { field: other.id, type: "nominal", title: null, scale: { domain: colorDomain, range: series }, legend: { values: presentOf(other.id) } } : { value: series[0] };
+    const lines = {
+      mark: { type: "line", strokeWidth: 2, strokeCap: "round", strokeJoin: "round", point: { size: 64, filled: true, stroke: css("--surface"), strokeWidth: 2 } },
       encoding: {
-        x: { field: "year", type: "ordinal", title: null, axis: { labelAngle: 0 } },
-        y: { field: m.id, type: "quantitative", title: m.label, axis: { format: fmtOf(m), tickCount: 6 } },
-        ...(useColor ? { color: { field: other.id, type: "nominal", title: null, scale: { domain: colorDomain, range: series }, legend: { values: presentOf(other.id) } } } : { color: { value: series[0] } }),
+        x, y: { field: m.id, type: "quantitative", title: m.label, axis: axisOf(m) },
+        color,
         ...(other && !useColor ? { detail: { field: other.id } } : {}),
+        ...(dash ? { strokeDash: { field: dash.id, type: "nominal", title: null, scale: { domain: domainFor(dash.id) }, legend: { values: presentOf(dash.id), symbolType: "stroke", symbolStrokeWidth: 2, symbolSize: 300, encode: { symbols: { update: { stroke: { value: ink } } } } } } } : {}),
         tooltip,
       },
     };
+    // trend lines: one straight-line fit per line, dashed in the line's colour (not with dashed lines already)
+    const groups = new Map();
+    values.forEach(v => { const k = other ? v[other.id] : ""; if (!groups.has(k)) groups.set(k, []); groups.get(k).push([v.__x, v[m.id]]); });
+    const trendAuto = groups.size === 1 && xs.length >= 3;
+    const canTrend = !dash && xs.length >= 3 && m.role !== "change";
+    showTrendBox(canTrend, trendAuto, dash ? "Trend lines are off when some lines are dashed." : xs.length < 3 ? "A trend needs at least three years." : "");
+    const layers = [lines];
+    if (canTrend && (trendPref ?? trendAuto)) {
+      const rows = [], said = [];
+      for (const [k, pts] of groups) {
+        const f = fitLine(pts);
+        if (!f) continue;
+        const per = `${f.b >= 0 ? "+" : "−"}${amountOf(m, f.b)} a year`;
+        for (const xx of [f.x0, f.x1]) rows.push({ __x: xx, __trend: f.a + f.b * xx, __slope: `${per} (R² ${f.r2.toFixed(2)})`, ...(other ? { [other.id]: k } : {}) });
+        said.push({ k, f, per });
+      }
+      layers.push({
+        data: { values: rows },
+        mark: { type: "line", strokeWidth: 1.5, strokeDash: [6, 4], opacity: 0.9 },
+        encoding: { x, y: { field: "__trend", type: "quantitative" }, color, ...(other && !useColor ? { detail: { field: other.id } } : {}),
+                    tooltip: [...(other ? [{ field: other.id, title: other.label }] : []), { field: "__slope", title: "Trend" }] },
+      });
+      const span = `between ${values.find(v => v.__x === xs[0]).year} and ${values.find(v => v.__x === xs.at(-1)).year}`;
+      if (said.length === 1) {
+        const { f, per } = said[0];
+        chartNote(`Trend line (dashed): ${plainName(m)} moved by about ${per} ${span}, as a straight line (R² = ${f.r2.toFixed(2)}, ${fitWord(f.r2)}${f.r2 < 0.3 ? "; the ups and downs matter more than the average" : ""}).`);
+      } else if (said.length <= 4) {
+        chartNote(`Trend lines (dashed), ${span}: ` + said.map(t => `${t.k} ${t.per} (R² ${t.f.r2.toFixed(2)})`).join("; ") + ".");
+      } else chartNote(`Trend lines (dashed): straight-line fits ${span}. Hover a trend line for its slope.`);
+    }
+    vl = { width: "container", height: 320, layer: layers };
   } else if (kind === "scatter") {
     const [mx, my] = primary.length >= 2 ? primary : meas;
-    const label = chartDims[0];
-    vl = {
-      width: "container", height: 360,
-      layer: [
-        { mark: { type: "point", filled: true, size: 90, opacity: 0.9 }, encoding: { x: { field: mx.id, type: "quantitative", title: mx.label, scale: { zero: false } }, y: { field: my.id, type: "quantitative", title: my.label, scale: { zero: false } }, color: { value: series[0] }, tooltip } },
-        ...(values.length <= 20 ? [{ mark: { type: "text", align: "left", dx: 7, fontSize: 11, color: muted }, encoding: { x: { field: mx.id, type: "quantitative" }, y: { field: my.id, type: "quantitative" }, text: { field: label.id } } }] : []),
-      ],
-    };
-  } else {
-    // bar: axis = dimension with more values, color = the other (if <= 8 values)
-    let axisDim = chartDims[0], colorDim = chartDims[1] || null;
-    if (colorDim) {
-      const a = new Set(values.map(v => v[axisDim.id])).size, b = new Set(values.map(v => v[colorDim.id])).size;
-      if (b > a) [axisDim, colorDim] = [colorDim, axisDim];
-      if (domainFor(colorDim.id).length > 8) colorDim = null;
+    const label = joined(chartDims, "__label");
+    const X = { field: mx.id, type: "quantitative", title: mx.label, scale: { zero: false }, axis: axisOf(mx, { tickCount: 8 }) };
+    const Y = { field: my.id, type: "quantitative", title: my.label, scale: { zero: false }, axis: axisOf(my) };
+    // label sparingly: every point when there are few, otherwise the two highest and lowest on each axis
+    const ok = values.filter(v => v[mx.id] != null && v[my.id] != null);
+    if (ok.length <= 20) ok.forEach(v => { v.__lab = true; });
+    else for (const id of [mx.id, my.id]) {
+      const sorted = [...ok].sort((a, b) => a[id] - b[id]);
+      [...sorted.slice(0, 2), ...sorted.slice(-2)].forEach(v => { v.__lab = true; });
     }
+    const layers = [
+      { mark: { type: "point", filled: true, size: 90, opacity: 0.9, stroke: css("--surface"), strokeWidth: 2 }, encoding: { x: X, y: Y, color: { value: series[0] }, tooltip } },
+      { transform: [{ filter: "datum.__lab" }], mark: { type: "text", align: "left", dx: 8, fontSize: 11, color: muted }, encoding: { x: X, y: Y, text: { field: label.id } } },
+    ];
+    const f = fitLine(ok.map(v => [v[mx.id], v[my.id]]));
+    showTrendBox(!!f, true, f ? "" : "A trend line needs at least three points.");
+    if (f && (trendPref ?? true)) {
+      const k = mx.format === "count" ? 1e5 : 1, unit = mx.format === "count" ? "1 lakh" : mx.format === "pct" ? "1 point" : "1";
+      layers.unshift({
+        data: { values: [f.x0, f.x1].map(xx => ({ [mx.id]: xx, [my.id]: f.a + f.b * xx })) },
+        mark: { type: "line", strokeWidth: 1.5, strokeDash: [6, 4], color: muted }, encoding: { x: X, y: Y },
+      });
+      chartNote(`Trend line (dashed): for each ${unit} more ${lower1(plainName(mx))}, ${lower1(plainName(my))} is on average ${amountOf(my, f.b * k)} ${f.b >= 0 ? "higher" : "lower"} `
+        + `(R² = ${f.r2.toFixed(2)}, ${fitWord(f.r2)}, ${f.n} ${f.n === 1 ? "point" : "points"}). It shows an association, not a cause.`);
+    }
+    vl = { width: "container", height: 380, layer: layers };
+  } else {
+    // bar: colour = the category with the fewest values (8 or fewer possible); every other category goes on
+    // the axis, combined into one label when there are several, so no two rows share a bar
+    let colorDim = null, axisDims = chartDims;
+    if (chartDims.length >= 2) {
+      colorDim = [...chartDims].sort((a, b) => nOf(a) - nOf(b)).find(d => domainFor(d.id).length <= 8) || null;
+      if (colorDim) axisDims = chartDims.filter(d => d !== colorDim);
+    }
+    const axisDim = joined(axisDims, "__axis");
     const nAxis = new Set(values.map(v => v[axisDim.id])).size;
     const nColor = colorDim ? new Set(values.map(v => v[colorDim.id])).size : 1;
     const enc = {
       y: { field: axisDim.id, type: "nominal", title: null, sort: null },
-      x: { field: m.id, type: "quantitative", title: m.label, axis: { format: fmtOf(m), tickCount: 6 } },
+      x: { field: m.id, type: "quantitative", title: m.label, axis: axisOf(m) },
       tooltip,
     };
     if (colorDim) {
@@ -900,7 +1068,7 @@ function renderChart(out) {
     const labelFor = (test, align, dx) => ({
       transform: [{ filter: test }],
       mark: { type: "text", align, dx, fontSize: 11, color: muted },
-      encoding: { y: enc.y, x: enc.x, text: { field: m.id, type: "quantitative", format: (m.role === "change" ? "+" : "") + (m.format === "count" ? ",.0f" : ",.1f") } },
+      encoding: { y: enc.y, x: enc.x, text: { field: m.id + "__lbl", type: "nominal" } },
     });
     const f = `datum[${JSON.stringify(m.id)}]`;
     const labels = !colorDim && nAxis <= 30 ? [labelFor(`${f} == null || ${f} >= 0`, "left", 4), labelFor(`${f} < 0`, "right", -4)] : [];
@@ -911,6 +1079,15 @@ function renderChart(out) {
   vl.config = config;
   vl.padding = { left: 4, right: 40, top: 8, bottom: 4 };
   embed(el, vl, "Chart");
+}
+function chartNote(text) { $("#chartNote").textContent = text; $("#chartNote").hidden = false; }
+/* The Trend line box: shown for line and scatter charts; ticked by default where a trend is the point. */
+function showTrendBox(can, auto, why) {
+  const box = $("#trend");
+  $("#trendWrap").hidden = false;
+  box.disabled = !can;
+  box.checked = can && (trendPref ?? auto);
+  $("#trendWrap").title = why || "A dashed straight-line fit, with how well it fits (R²).";
 }
 /* Each render draws into a fresh element, so a slower earlier render (the map loads its boundaries
    asynchronously) can't land on top of a newer one; the previous view is cleaned up. */
@@ -973,7 +1150,7 @@ function renderMap(out, m, el, config) {
     { field: "shown", title: facet ? `${m.label}` : m.label }];
   const legend = { orient: facet ? "bottom" : "bottom-left", direction: facet ? "horizontal" : "vertical",
     gradientLength: facet ? 220 : 150, titleLimit: 280,
-    labelExpr: `${m.role === "change" ? "(datum.value > 0 ? '+' : '') + " : ""}format(datum.value, '${m.format === "count" ? "~s" : ",.1f"}')` };
+    labelExpr: `${m.role === "change" ? "(datum.value > 0 ? '+' : '') + " : ""}format(datum.value, '${m.format === "count" ? "~s" : m.role === "ratio" ? ",.2f" : ",.1f"}')` };
   const mapOf = rows => ({
     data: { url: MODEL.map.file, format: { type: "topojson", feature: MODEL.map.object } },
     transform: [{ lookup: `properties.${MODEL.map.key}`, from: { data: { values: rows }, key: "code", fields: ["state", "region", "v", "shown"] } }],
@@ -1080,6 +1257,7 @@ const specTags = s => {
   const tags = [...(s.show || []).map(m => MS[m]?.label || m), ...(s.by || []).map(d => "by " + (D[d]?.label || d))];
   if (s.calc?.type === "change") tags.push(`change ${s.calc.from || ""} → ${s.calc.to || ""}`.replace(/\s+→\s+$/, ""));
   else if (s.calc?.type === "share") tags.push("share of total");
+  else if (s.calc?.type === "ratio") tags.push("ratio");
   return tags;
 };
 async function loadSaved() {
@@ -1091,8 +1269,8 @@ async function loadSaved() {
 }
 function renderSaved() {
   $("#savedBtn").textContent = SAVED.length ? `Saved (${SAVED.length})` : "Saved";
-  $("#savedGrid").innerHTML = SAVED.map(q => `<button type="button" class="example${q.problem ? " broken" : ""}" data-saved="${esc(q.id)}"
-      title="${esc(q.problem ? `Can't run now: ${q.problem}` : `Saved ${q.created}`)}"><b>${esc(q.title)}</b>
+  $("#savedGrid").innerHTML = SAVED.map(q => `<button type="button" class="example ${cardLook(q.spec).cls}${q.problem ? " broken" : ""}" data-saved="${esc(q.id)}"
+      title="${esc(q.problem ? `Can't run now: ${q.problem}` : `Saved ${q.created}`)}"><span class="ex-top"><b>${esc(q.title)}</b>${cardLook(q.spec).icon}</span>
       <span class="tags">${specTags(q.spec).map(t => `<span class="tag">${esc(t)}</span>`).join("")}${q.problem ? `<span class="tag warn">needs fixing</span>` : ""}</span></button>`).join("");
   renderControls();
 }
@@ -1243,7 +1421,7 @@ function wire() {
   });
   document.addEventListener("mousedown", e => {
     const p = $("#popover");
-    if (!p.hidden && !p.contains(e.target) && !e.target.closest(".chip, [data-add], #saveBtn, #savedBtn")) closePopover();
+    if (!p.hidden && !p.contains(e.target) && !e.target.closest(".chip, [data-add], [data-filter], #saveBtn, #savedBtn")) closePopover();
   });
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") closePopover();
@@ -1257,7 +1435,8 @@ function wire() {
   $("#calcType").addEventListener("change", e => {
     const k = e.target.value;
     const calc = k === "change" ? { type: k, from: changeYears().from, to: changeYears().to }
-      : k === "share" ? { type: k, ...(shareDims()[0] ? { across: shareDims()[0] } : {}) } : null;
+      : k === "share" ? { type: k, ...(shareDims()[0] ? { across: shareDims()[0] } : {}) }
+      : k === "ratio" ? { type: k, of: spec.show[0], to: spec.show[1] } : null;
     const next = { ...clone(spec), calc };
     // a condition is measured in the calculated number's units (points of change, % share), so old ones don't carry over
     if (next.conditions.some(c => c.value !== "")) { next.conditions = []; toast("Conditions removed: they now apply to the calculated number"); }
@@ -1267,6 +1446,18 @@ function wire() {
     if (e.target.id === "calcFrom" || e.target.id === "calcTo")
       setSpec({ ...clone(spec), calc: { ...spec.calc, from: $("#calcFrom").value, to: $("#calcTo").value } });
     else if (e.target.id === "calcAcross") setSpec({ ...clone(spec), calc: { ...spec.calc, across: e.target.value } });
+    else if (e.target.id === "ratioOf" || e.target.id === "ratioTo") {
+      let of = $("#ratioOf").value, to = $("#ratioTo").value;
+      if (of === to) [of, to] = e.target.id === "ratioOf" ? [of, ratioOf()] : [ratioTo(), to];   // picking the other side swaps them
+      setSpec({ ...clone(spec), calc: { ...spec.calc, of, to } });
+    } else if (e.target.id === "ratioAs") {
+      const next = { ...clone(spec), calc: { ...spec.calc, as: e.target.value } };
+      // a condition on the ratio is in its units (a ratio or a %), so it doesn't carry over
+      const of = ratioOf(), had = next.conditions.length;
+      next.conditions = next.conditions.filter(c => c.measure !== of);
+      if (next.conditions.length < had) toast("Condition on the ratio removed: its units changed");
+      setSpec(next);
+    }
   });
   $("#sortField").addEventListener("change", e => {
     const f = e.target.value;
@@ -1283,6 +1474,17 @@ function wire() {
   $$(".tabs button").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
   $("#chartMeasure").addEventListener("change", e => { chartMeasure = e.target.value; renderChart(last); });
   $("#barColour").addEventListener("change", e => { barColour = e.target.value; renderChart(last); });
+  $("#trend").addEventListener("change", e => { trendPref = e.target.checked; renderChart(last); });
+  $("#pngBtn").addEventListener("click", async () => {
+    if (!chartView) return;
+    const bg = chartView.background();
+    chartView.background(css("--surface"));   // an opaque image, in the current theme
+    try {
+      const url = await chartView.toImageURL("png", 2);
+      const a = Object.assign(document.createElement("a"), { href: url, download: ($("#resTitle").textContent.trim() || "chart").replace(/[^\w\- ]+/g, "").replace(/\s+/g, "_").slice(0, 80) + ".png" });
+      a.click();
+    } finally { chartView.background(bg); }
+  });
   $("#sqlToggle").addEventListener("click", () => setSqlOpen($("#qSqlWrap").hidden));
   $("#copySql2").addEventListener("click", async () => {
     const text = last ? last.sql + ";" : "";
@@ -1291,6 +1493,8 @@ function wire() {
     catch { const r = document.createRange(); r.selectNodeContents($("#qSql")); getSelection().removeAllRanges(); getSelection().addRange(r); }
   });
   $("#table").addEventListener("click", e => {
+    const fb = e.target.closest("[data-filter]");
+    if (fb) { openValues(fb.dataset.filter, fb); return; }
     const th = e.target.closest("th[data-col]");
     if (!th) return;
     const f = th.dataset.col;
@@ -1320,13 +1524,29 @@ function wire() {
   window.addEventListener("resize", () => { clearTimeout(wire.r); wire.r = setTimeout(() => last && renderChart(last), 150); });
 }
 
+/* A card's look: the sources its numbers come from (colour strip) and the chart it makes (icon). */
+function cardLook(s) {
+  const src = new Set((s.show || []).map(m => MS[m]?.source).filter(Boolean));
+  const cls = src.size > 1 ? "c-both" : src.has("udise") ? "c-udise" : "c-plfs";
+  const by = s.by || [];
+  const kind = by.includes("year") ? "line" : by.some(d => ["state", "region"].includes(d)) && by.length === 1 ? "map" : (s.show || []).length >= 2 && by.length === 1 && !s.calc ? "pair" : "bar";
+  const icons = {
+    line: '<path d="M3 15l4-5 4 3 6-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    map: '<path d="M10 2.5c-3 0-5.5 2.3-5.5 5.3 0 4 5.5 9.7 5.5 9.7s5.5-5.7 5.5-9.7c0-3-2.5-5.3-5.5-5.3z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="7.8" r="2" fill="currentColor"/>',
+    pair: '<rect x="3" y="9" width="4" height="8" rx="1" fill="currentColor"/><rect x="8" y="4" width="4" height="13" rx="1" fill="currentColor" opacity=".55"/><rect x="13" y="7" width="4" height="10" rx="1" fill="currentColor"/>',
+    bar: '<rect x="3" y="4" width="12" height="3" rx="1.2" fill="currentColor"/><rect x="3" y="8.5" width="8" height="3" rx="1.2" fill="currentColor"/><rect x="3" y="13" width="14" height="3" rx="1.2" fill="currentColor"/>',
+  };
+  return { cls, icon: `<svg class="ex-icon" viewBox="0 0 20 20" aria-hidden="true">${icons[kind]}</svg>` };
+}
 function renderExamples() {
   $("#exampleGrid").innerHTML = MODEL.examples.map((ex, i) => {
     const s = ex.spec;
     const tags = [...s.show.map(m => MS[m].label), ...s.by.map(d => "by " + D[d].label)];
     if (s.calc?.type === "change") tags.push(`change ${s.calc.from} → ${s.calc.to}`);
     else if (s.calc?.type === "share") tags.push("share of total");
-    return `<button type="button" class="example" data-ex="${i}"><b>${esc(ex.title)}</b><span class="tags">${tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</span></button>`;
+    else if (s.calc?.type === "ratio") tags.push("ratio");
+    const look = cardLook(s);
+    return `<button type="button" class="example ${look.cls}" data-ex="${i}"><span class="ex-top"><b>${esc(ex.title)}</b>${look.icon}</span><span class="tags">${tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</span></button>`;
   }).join("");
   $("#exampleGrid").addEventListener("click", e => {
     const b = e.target.closest("[data-ex]");

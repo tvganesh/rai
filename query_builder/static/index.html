@@ -15,7 +15,7 @@
 <body>
 <header class="appbar">
   <div class="brand">
-    <span class="logo" aria-hidden="true"></span>
+    <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 18V11M9.3 18V6M14.6 18v-9M20 18V4" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></span>
     <div>
       <h1>Responsible AI Question Builder</h1>
       <p>Drag fields into the question. Results update as you go.</p>
@@ -65,15 +65,15 @@
         </div>
       </div>
       <div class="slot" data-zone="show">
-        <div class="slot-label"><b>Show</b><span>numbers</span></div>
+        <div class="slot-label"><span class="slot-ic ic-show" aria-hidden="true">#</span><b>Show</b><span>numbers</span></div>
         <div class="slot-body" id="zone-show"></div>
       </div>
       <div class="slot" data-zone="by">
-        <div class="slot-label"><b>by</b><span>split into rows</span></div>
+        <div class="slot-label"><span class="slot-ic ic-by" aria-hidden="true">≡</span><b>by</b><span>split into rows</span></div>
         <div class="slot-body" id="zone-by"></div>
       </div>
       <div class="slot" data-zone="for">
-        <div class="slot-label"><b>for</b><span>filters</span></div>
+        <div class="slot-label"><span class="slot-ic ic-for" aria-hidden="true"><svg viewBox="0 0 16 16" width="11" height="11"><path d="M2 3h12L9.5 8.5V13l-3 1.5V8.5z" fill="currentColor"/></svg></span><b>for</b><span>filters</span></div>
         <div class="slot-body" id="zone-for"></div>
       </div>
       <div class="controls">
@@ -124,7 +124,9 @@
         <div class="pane" data-pane="chart"><div class="chart-tools"><label class="ctl" id="chartMeasureWrap" hidden>Chart <select id="chartMeasure"></select></label>
           <label class="ctl" id="barColourWrap" hidden>Colours <select id="barColour">
             <option value="auto">Automatic</option><option value="category">By category</option>
-            <option value="value">By value (light to dark)</option><option value="single">One colour</option></select></label></div><div id="chart"></div><p class="chart-note" id="chartNote" hidden></p></div>
+            <option value="value">By value (light to dark)</option><option value="single">One colour</option></select></label>
+          <label class="ctl check" id="trendWrap" hidden><input type="checkbox" id="trend"> Trend line</label>
+          <button type="button" class="btn ghost small push" id="pngBtn" hidden title="Save the chart as a PNG image">Download PNG</button></div><div id="chart"></div><p class="chart-note" id="chartNote" hidden></p></div>
         <div class="pane" data-pane="table" hidden><div class="table-wrap" id="table"></div></div>
         <div class="pane" data-pane="sql" hidden>
           <p class="sql-help">The SQL this question runs. You can copy it into DuckDB.</p>

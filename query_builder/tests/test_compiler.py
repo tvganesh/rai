@@ -124,12 +124,12 @@ def test_cross_source_without_breakdown(comp):
     (spec(by=["state"]), "Drag a number into Show"),
     (spec(show=["enrolment"], by=["sex"]), "Sex isn't available for schools data"),
     (spec(show=["lfpr", "teachers"], by=["education"]), "Education isn't available for schools data"),
-    (spec(show=["lfpr", "teachers"], by=["year"]), "can only be compared by State, Area or Region, not Year"),
+    (spec(show=["lfpr", "teachers"], by=["year"]), "can only be compared by State, Area, Region or State / UT, not Year"),
     (spec(show=["no_such_number"]), "Unknown number"),
     (spec(show=["lfpr"], by=["colour"]), "Unknown category"),
     (spec(show=["lfpr"], filters={"sex": ["X"]}), "Unknown Sex value"),
     (spec(show=["lfpr"], filters={"sex": ["Female' OR 1=1 --"]}), "Unknown Sex value"),
-    (spec(show=["lfpr"], by=["state", "sex", "social_group", "age_group"]), "at most 3"),
+    (spec(show=["lfpr"], by=["state", "sex", "social_group", "age_group", "sector"]), "at most 4"),
     (spec(show=["lfpr"], conditions=[{"measure": "ur", "op": ">", "value": 1}]), "isn't in Show"),
     (spec(show=["lfpr"], conditions=[{"measure": "lfpr", "op": "!=", "value": 1}]), "Unknown comparison"),
     (spec(show=["lfpr"], conditions=[{"measure": "lfpr", "op": ">", "value": "ten"}]), "needs a number"),
@@ -157,14 +157,14 @@ def test_school_numbers_unavailable_when_split_by_sex(comp):
 def test_cross_source_availability(comp):
     a = comp.availability(spec(show=["unemployment_rate", "pupil_teacher_ratio"]))
     assert "isn't available for schools data" in a["by"]["education"]
-    assert "can only be compared by State, Area or Region" in a["by"]["year"]
+    assert "can only be compared by State, Area, Region or State / UT" in a["by"]["year"]
     assert a["by"]["state"] is None and a["by"]["sector"] is None
     assert a["for"]["education"] is None  # a filter can apply to the labour side only
 
 
 def test_breakdown_limit_in_availability(comp):
-    a = comp.availability(spec(show=["lfpr"], by=["state", "sex", "social_group"]))
-    assert "at most 3" in a["by"]["education"]
+    a = comp.availability(spec(show=["lfpr"], by=["state", "sex", "social_group", "sector"]))
+    assert "at most 4" in a["by"]["education"]
     assert a["by"]["state"] is None  # already in 'by'
 
 
@@ -189,8 +189,16 @@ def test_condition_ops_from_model(make_compiler):
 
 def test_cross_source_dimensions_from_model(make_compiler):
     c = make_compiler(lambda m: m["rules"]["cross_source"]["dimensions"].pop("sector"))
-    with pytest.raises(SpecError, match="only be compared by State or Region, not Area"):
+    with pytest.raises(SpecError, match="only be compared by State, Region or State / UT, not Area"):
         c.compile(spec(show=["lfpr", "teachers"], by=["sector"]))
+
+
+# ------------------------------------------------------------ State / UT (a lookup category, like region)
+def test_state_status_groups_states_and_union_territories(comp):
+    out = comp.compile(spec(show=["unemployment_rate", "teachers"], by=["state_status"]))
+    assert "JOIN (SELECT state_code, state_status FROM dim_state) lk_state_status USING (state_code)" in out["sql"]
+    one = comp.compile(spec(show=["lfpr"], by=["state_status"], filters={"state_status": ["Union territory"]}))
+    assert "state_status IN ('Union territory')" in one["sql"]
 
 
 # ------------------------------------------------------------ region (a lookup category joined from dim_state)
@@ -308,7 +316,9 @@ def test_share_is_a_window_over_the_other_categories(comp):
     assert 'sum("Students enrolled") OVER (PARTITION BY "State")' in out["sql"]
     assert [(c["id"], c.get("role")) for c in out["columns"]] == [
         ("state", None), ("management", None), ("enrolment@value", "value"), ("enrolment", "share")]
-    assert "Share: each school management's % of the total within each state." in out["notes"]
+    assert ("Share: each school management's % of the total for all managements (each number's own total: all "
+            "school managements added up), within each state.") in out["notes"]
+    assert out["columns"][-1]["label"] == "Students enrolled: % of the total for all managements"
     alone = comp.compile(spec(show=["enrolment"], by=["management"], calc=SHARE))
     assert "OVER ()" in alone["sql"]
 
@@ -352,7 +362,55 @@ def test_calculation_availability(comp):
     a = comp.availability(spec(show=["unemployment_rate"], by=["year"]))["calc"]
     assert a["change"] and a["share"]
     with pytest.raises(SpecError, match="Unknown calculation"):
-        comp.compile(spec(show=["lfpr"], calc={"type": "ratio"}))
+        comp.compile(spec(show=["lfpr"], calc={"type": "average"}))
+    a = comp.availability(spec(show=["casual_workers"], by=["state"]))["calc"]
+    assert "needs two numbers" in a["ratio"]
+    assert comp.availability(spec(show=["casual_workers", "lfpr"], by=["state"]))["calc"]["ratio"] is None
+
+
+# ------------------------------------------------------------ ratio
+def test_ratio_divides_the_sums_in_the_same_select(comp):
+    out = comp.compile(spec(show=["casual_workers", "regular_workers"], by=["state"], calc={"type": "ratio"}))
+    assert 'round(sum(casual_workers) / nullif(sum(regular_workers), 0), 2) AS "Casual workers ÷ Regular wage workers (same state)"' in out["sql"]
+    assert "WITH" not in out["sql"] and "FROM plfs_state" in out["sql"]
+    assert [(c["id"], c.get("role")) for c in out["columns"]] == [
+        ("state", None), ("casual_workers@value", "value"), ("regular_workers", "value"), ("casual_workers", "ratio")]
+    assert out["calc"] == {"type": "ratio", "of": "casual_workers", "to": "regular_workers", "as": "ratio"}
+    assert any(n.startswith("Ratio: Casual workers ÷ Regular wage workers, both for the same state") for n in out["notes"])
+    # the default order is the ratio, highest first
+    assert 'ORDER BY "Casual workers ÷ Regular wage workers (same state)" DESC' in out["sql"]
+
+
+def test_ratio_of_rates_as_a_percent_and_picked_numbers(comp):
+    out = comp.compile(spec(show=["population", "lfpr", "wpr"], calc={"type": "ratio", "of": "wpr", "to": "lfpr", "as": "percent"}))
+    assert ("round(100.0 * (100.0 * sum(work_force) / nullif(sum(total_population), 0)) / "
+            "nullif(100.0 * sum(labour_force) / nullif(sum(total_population), 0), 0), 2) "
+            'AS "Worker population ratio as % of Labour force participation"') in out["sql"]
+    ratio = out["columns"][-1]
+    assert ratio["unit"] == "%" and ratio["format"] == "pct" and ratio["id"] == "wpr"
+    assert [c["id"] for c in out["columns"]][:3] == ["population", "lfpr", "wpr@value"]
+
+
+def test_conditions_and_sort_use_the_ratio(comp):
+    out = comp.compile(spec(show=["casual_workers", "regular_workers"], by=["state"], calc={"type": "ratio"},
+                            conditions=[{"measure": "casual_workers", "op": ">", "value": 1},
+                                        {"measure": "regular_workers", "op": ">=", "value": 100000}],
+                            sort={"field": "casual_workers", "dir": "asc"}, top=5))
+    assert "HAVING sum(casual_workers) / nullif(sum(regular_workers), 0) > 1\n   AND sum(regular_workers) >= 100000" in out["sql"]
+    assert out["sql"].endswith('ORDER BY "Casual workers ÷ Regular wage workers (same state)" ASC NULLS LAST, state_name\nLIMIT 5')
+
+
+def test_ratio_rules(comp):
+    assert "needs two numbers" in comp.check(spec(show=["lfpr"], calc={"type": "ratio"}))
+    assert "isn't in Show" in comp.check(spec(show=["lfpr", "wpr"], calc={"type": "ratio", "of": "population"}))
+    assert "two different" in comp.check(spec(show=["lfpr", "wpr"], calc={"type": "ratio", "of": "lfpr", "to": "lfpr"}))
+
+
+def test_ratio_across_sources(comp):
+    out = comp.compile(spec(show=["enrolment", "population"], by=["state"], calc={"type": "ratio", "as": "percent"},
+                            conditions=[{"measure": "enrolment", "op": ">", "value": 100}]))
+    assert 'round(100.0 * enrolment / nullif(population, 0), 2) AS "Students enrolled as % of Population (same state)"' in out["sql"]
+    assert "WHERE 100.0 * enrolment / nullif(population, 0) > 100" in out["sql"]
 
 
 # ------------------------------------------------------------ school level
@@ -368,3 +426,18 @@ def test_school_level_uses_the_long_table_only_when_needed(comp):
 def test_school_level_rules(comp):
     assert "isn't available for labour market data" in comp.check(spec(show=["lfpr"], by=["school_level"]))
     assert comp.compile(spec(show=["enrolment"], by=["school_level"], calc={"type": "share"}))["calc"]["across"] == "school_level"
+
+
+def test_share_and_ratio_labels_say_what_they_divide_by(comp):
+    # "17.39" has to say whose total it is: UP's self-employed as a % of India's self-employed
+    out = comp.compile(spec(show=["self_employed", "population"], by=["state"], calc={"type": "share"}))
+    assert [c["label"] for c in out["columns"] if c.get("role") == "share"] == [
+        "Self-employed people: % of the India total", "Population: % of the India total"]
+    assert any(n.startswith("Share: each state's % of the India total (each number's own total: all states")
+               for n in out["notes"])
+    # a ratio divides two figures of the same row: UP's self-employed by UP's population
+    out = comp.compile(spec(show=["self_employed", "population"], by=["state", "sex"],
+                            calc={"type": "ratio", "as": "percent"}))
+    assert out["columns"][-1]["label"] == "Self-employed people as % of Population (same state and sex)"
+    alone = comp.compile(spec(show=["self_employed", "population"], calc={"type": "ratio", "as": "percent"}))
+    assert alone["columns"][-1]["label"] == "Self-employed people as % of Population"   # one row: nothing to say
