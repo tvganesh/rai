@@ -11,8 +11,8 @@
   --div-neg: #d03b3c; --div-mid: #efefef; --div-pos: #1b64be;
   --sq-kw: #1d5c8a; --sq-str: #0d7566; --sq-num: #9a5d0b; --sq-cm: #7b8691;
   --shadow: 0 1px 2px rgba(22, 32, 42, .06), 0 4px 16px rgba(22, 32, 42, .06);
-  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
-  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   color-scheme: light;
 }
@@ -393,7 +393,7 @@ tbody tr:hover td { background: var(--accent-soft); }
 
 .howto { padding: 24px max(16px, env(safe-area-inset-right, 0px)) 56px max(16px, env(safe-area-inset-left, 0px)); }
 .ht-wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 22px; }
-.howto h2 { font-family: "Space Grotesk", var(--sans, sans-serif); font-size: 20px; margin: 0 0 10px; }
+.howto h2 { font-family: var(--font-display); font-size: 20px; margin: 0 0 10px; }
 .howto h3 { font-size: 15px; margin: 0; }
 .howto p, .howto li { line-height: 1.55; }
 .ht-card, .ht-hero { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
@@ -403,7 +403,7 @@ tbody tr:hover td { background: var(--accent-soft); }
 .ht-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .ht-slot { min-width: 52px; font-weight: 700; }
 .ht-what { min-width: 120px; color: var(--muted); font-size: 13px; }
-.ht-reads { font-family: "Space Grotesk", var(--sans, sans-serif); font-size: 16.5px; padding-top: 6px; border-top: 1px solid var(--line); }
+.ht-reads { font-family: var(--font-display); font-size: 16.5px; padding-top: 6px; border-top: 1px solid var(--line); }
 .ht-arrow { color: var(--accent); font-weight: 700; }
 .ht-f { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 500; white-space: nowrap;
   border: 1px solid var(--line-strong); background: var(--surface); }
@@ -444,3 +444,139 @@ tbody tr:hover td { background: var(--accent-soft); }
 .ht-option { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; gap: 8px; align-content: start; min-width: 0; }
 .ht-option p { margin: 0; font-size: 13.5px; }
 .ht-option ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; }
+
+/* ================================================================== Jade & sky theme
+   The main panel sits on light jade, the field library on a light sky blue. Every section is a white card
+   with a hairline border; inside the question card, parts are divided by fine engraved lines (a dark hairline
+   with a light one under it), and each drop slot is a gently recessed well. Apple's system font on Apple
+   devices, Inter (a close match) elsewhere. */
+:root {
+  --jade-1: #cfeadd; --jade-2: #ddf1e8; --jade-3: #eaf7f1;
+  --sky-1: #d9e6f7; --sky-2: #e7effa; --sky-line: #c4d5ea;
+  --card-line: rgba(18, 70, 52, .11); --groove-dark: rgba(18, 70, 52, .10); --groove-light: rgba(255, 255, 255, .9);
+  --well: #f4f9f7; --well-line: rgba(18, 70, 52, .09); --well-shadow: inset 0 1px 2px rgba(18, 70, 52, .07);
+  --shadow: 0 1px 2px rgba(18, 70, 52, .05), 0 6px 22px rgba(18, 70, 52, .07);
+  --shadow-hover: 0 2px 6px rgba(18, 70, 52, .08), 0 12px 30px rgba(18, 70, 52, .10);
+  --radius: 16px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --jade-1: #0b1915; --jade-2: #0e1e1a; --jade-3: #11231e;
+  --sky-1: #0d1522; --sky-2: #111a29; --sky-line: #1f2b3c;
+  --surface: #14201d; --surface-2: #182723; --line: #23332e; --line-strong: #33463f;
+  --card-line: rgba(140, 220, 190, .10); --groove-dark: rgba(0, 0, 0, .45); --groove-light: rgba(140, 220, 190, .06);
+  --well: #101b18; --well-line: rgba(140, 220, 190, .08); --well-shadow: inset 0 1px 3px rgba(0, 0, 0, .45);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 6px 22px rgba(0, 0, 0, .30);
+  --shadow-hover: 0 2px 6px rgba(0, 0, 0, .4), 0 12px 30px rgba(0, 0, 0, .35); } }
+:root[data-theme="dark"] {
+  --jade-1: #0b1915; --jade-2: #0e1e1a; --jade-3: #11231e;
+  --sky-1: #0d1522; --sky-2: #111a29; --sky-line: #1f2b3c;
+  --surface: #14201d; --surface-2: #182723; --line: #23332e; --line-strong: #33463f;
+  --card-line: rgba(140, 220, 190, .10); --groove-dark: rgba(0, 0, 0, .45); --groove-light: rgba(140, 220, 190, .06);
+  --well: #101b18; --well-line: rgba(140, 220, 190, .08); --well-shadow: inset 0 1px 3px rgba(0, 0, 0, .45);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 6px 22px rgba(0, 0, 0, .30);
+  --shadow-hover: 0 2px 6px rgba(0, 0, 0, .4), 0 12px 30px rgba(0, 0, 0, .35); }
+
+body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; font-size: 14.5px;
+  background: linear-gradient(165deg, var(--jade-1) 0%, var(--jade-2) 38%, var(--jade-3) 100%) fixed; }
+h1, h2, h3, .q-text, .slot-label b { letter-spacing: -0.02em; }
+.brand h1 { font-weight: 650; }
+
+/* app bar: frosted white over the jade */
+.appbar { background: color-mix(in srgb, var(--surface) 80%, transparent); box-shadow: 0 1px 0 var(--card-line); }
+
+/* field library: light sky blue, a hairline on its right */
+.library { background: linear-gradient(180deg, var(--sky-1), var(--sky-2)); border-right: 1px solid var(--sky-line); }
+.lib-search input { background-color: var(--surface); border-color: var(--sky-line); }
+.lib-group { padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--sky-line);
+  box-shadow: 0 1px 0 var(--groove-light); }
+.field { background: color-mix(in srgb, var(--surface) 78%, transparent); border-color: color-mix(in srgb, var(--sky-line) 70%, transparent); }
+.field:hover:not(.off) { background: var(--surface); }
+
+/* every section is a white card with a hairline border */
+.builder, .results, .examples, .ht-card, .ht-hero, .ht-recipe {
+  border: 1px solid var(--card-line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.examples { background: color-mix(in srgb, var(--surface) 72%, transparent); padding: 14px 16px 16px; }
+.examples h2 { display: flex; align-items: center; gap: 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+.examples h2::after { content: ""; flex: 1; height: 1px; background: var(--groove-dark); box-shadow: 0 1px 0 var(--groove-light); }
+
+/* inside the question card: fine engraved lines between the parts */
+.builder { padding: 6px 20px 16px; }
+.ask { border-bottom: 1px solid var(--groove-dark); box-shadow: 0 1px 0 var(--groove-light); padding: 12px 0 14px; }
+.question { border-bottom: 1px solid var(--groove-dark); box-shadow: 0 1px 0 var(--groove-light); padding-bottom: 12px; }
+.slot { border-bottom: 1px solid var(--groove-dark); box-shadow: 0 1px 0 var(--groove-light); padding: 10px 0; }
+.controls { padding-top: 12px; }
+
+/* each drop slot is a gently recessed well */
+.slot-body, .slot-body:has(> .placeholder) { background: var(--well); border: 1px solid var(--well-line); box-shadow: var(--well-shadow);
+  border-radius: 12px; min-height: 48px; padding: 6px 8px; }
+body.dragging .slot-body.can { background: var(--accent-soft); border-color: var(--accent); border-style: dashed; }
+
+/* inputs and the ask box sit in the same kind of well */
+.ask-row input, .ask-tested select { background: var(--well); border-color: var(--well-line); box-shadow: var(--well-shadow); }
+.ask-row input:focus { background: var(--surface); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* results: a groove under the header, and a frosted footer */
+.results-head { border-bottom: 1px solid var(--groove-dark); box-shadow: 0 1px 0 var(--groove-light); }
+.results-foot { border-top: 1px solid var(--groove-dark); }
+
+/* How to page on the same jade */
+.ht-recipe { background: var(--surface); }
+
+/* the Ask area: a soft jade panel at the top of the question card */
+.ask { margin: 10px 0 4px; padding: 12px 14px 14px; border-radius: 12px; border: 1px solid var(--well-line);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--jade-2) 70%, var(--surface)), color-mix(in srgb, var(--jade-3) 60%, var(--surface)));
+  box-shadow: none; }
+.ask-row input, .ask-tested select { background: var(--surface); }
+.workspace { gap: 20px; }
+
+/* ------------------------------------------------------------------ coloured slots and a soft background pattern
+   Each slot has its own colour (Show green, by blue, for violet; not amber, which means school data), on its icon
+   and as a thin edge on its well. Behind the cards: a faint dot grid and two large blurred glows. */
+:root {
+  --slot-show: #0f8a6a; --slot-show-soft: #dff3ec;
+  --slot-by: #2563c9; --slot-by-soft: #e2ecfb;
+  --slot-for: #7a4fd0; --slot-for-soft: #ece5fa;
+  --dots: rgba(18, 70, 52, .14); --glow-1: rgba(64, 178, 140, .30); --glow-2: rgba(96, 150, 230, .22);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --slot-show: #4fd1a8; --slot-show-soft: #12342a;
+  --slot-by: #74a7f2; --slot-by-soft: #152640;
+  --slot-for: #b49af0; --slot-for-soft: #261d3d;
+  --dots: rgba(140, 220, 190, .08); --glow-1: rgba(40, 140, 110, .22); --glow-2: rgba(50, 90, 170, .20); } }
+:root[data-theme="dark"] {
+  --slot-show: #4fd1a8; --slot-show-soft: #12342a;
+  --slot-by: #74a7f2; --slot-by-soft: #152640;
+  --slot-for: #b49af0; --slot-for-soft: #261d3d;
+  --dots: rgba(140, 220, 190, .08); --glow-1: rgba(40, 140, 110, .22); --glow-2: rgba(50, 90, 170, .20); }
+
+body {
+  background:
+    radial-gradient(var(--dots) 1px, transparent 1.4px) 0 0 / 22px 22px fixed,
+    radial-gradient(720px 520px at 88% 4%, var(--glow-1), transparent 70%) fixed,
+    radial-gradient(640px 520px at 22% 96%, var(--glow-2), transparent 70%) fixed,
+    linear-gradient(165deg, var(--jade-1) 0%, var(--jade-2) 38%, var(--jade-3) 100%) fixed;
+}
+.library { background: linear-gradient(180deg, color-mix(in srgb, var(--sky-1) 94%, transparent), color-mix(in srgb, var(--sky-2) 94%, transparent)); }
+
+.slot-label .slot-ic { box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+.slot[data-zone="show"] .slot-ic { background: var(--slot-show); color: #fff; border: 0; }
+.slot[data-zone="by"] .slot-ic { background: var(--slot-by); color: #fff; border: 0; }
+.slot[data-zone="for"] .slot-ic { background: var(--slot-for); color: #fff; border: 0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .slot .slot-ic { color: #0c1512; } }
+:root[data-theme="dark"] .slot .slot-ic { color: #0c1512; }
+.slot[data-zone="show"] .slot-label b { color: var(--slot-show); }
+.slot[data-zone="by"] .slot-label b { color: var(--slot-by); }
+.slot[data-zone="for"] .slot-label b { color: var(--slot-for); }
+.slot[data-zone="show"] .slot-body { border-left: 3px solid var(--slot-show); }
+.slot[data-zone="by"] .slot-body { border-left: 3px solid var(--slot-by); }
+.slot[data-zone="for"] .slot-body { border-left: 3px solid var(--slot-for); }
+body.dragging .slot[data-zone="show"] .slot-body.can { background: var(--slot-show-soft); border-color: var(--slot-show); }
+body.dragging .slot[data-zone="by"] .slot-body.can { background: var(--slot-by-soft); border-color: var(--slot-by); }
+body.dragging .slot[data-zone="for"] .slot-body.can { background: var(--slot-for-soft); border-color: var(--slot-for); }
+.slot[data-zone="by"] .chip.dim { border-color: color-mix(in srgb, var(--slot-by) 45%, var(--line-strong)); }
+.slot[data-zone="for"] .chip { border-color: color-mix(in srgb, var(--slot-for) 45%, var(--line-strong)); }
+
+/* the How to page's slot diagram uses the same colours */
+.ht-row:nth-child(1) .ht-slot { color: var(--slot-show); }
+.ht-row:nth-child(2) .ht-slot { color: var(--slot-by); }
+.ht-row:nth-child(3) .ht-slot { color: var(--slot-for); }

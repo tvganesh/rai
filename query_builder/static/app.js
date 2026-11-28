@@ -924,7 +924,7 @@ function renderChart(out) {
   const tooltip = cols.map(c => ({ field: c.kind === "measure" ? c.id + "__txt" : c.id, title: c.label, type: "nominal" }));
   const axisOf = (mm, extra = {}) => ({ ...(mm.format === "count" && mm.role !== "change" ? { labelExpr: INDIAN_AXIS } : { format: fmtOf(mm) }), tickCount: 6, ...extra });
   const config = {
-    background: null, font: "IBM Plex Sans, system-ui, sans-serif",
+    background: null, font: "-apple-system, BlinkMacSystemFont, SF Pro Text, Inter, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif",
     view: { stroke: null },
     axis: { labelColor: muted, titleColor: muted, gridColor: line, domainColor: strong, tickColor: strong, labelFontSize: 12, titleFontSize: 12, titleFontWeight: 500, labelLimit: 220 },
     legend: { labelColor: ink, titleColor: muted, labelFontSize: 12, titleFontSize: 12, orient: "top", symbolType: "circle" },
