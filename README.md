@@ -13,23 +13,33 @@ with tools to understand, clean, query and explore them without writing SQL.
 
 ## Data
 
-The CSV files are not committed. Before running anything, copy these 7 files into `processed/`:
+The CSV files are not committed (git ignores `processed/` and every `.csv`). After cloning, create the
+folder `processed/` at the top of the repository and copy these 7 files into it:
 
 ```
-EUS_PLFS_Labour_Market_Indicators.csv    PLFS_Education.csv
-PLFSData_State.csv                       PLFSData_State_Education.csv
-Enrollmentstatemanagfementtype.csv       Teachersstatemanagfementtype.csv
-schoolstatemanagfementtype.csv
+rai/                  (the cloned repository)
+└── processed/
+    ├── EUS_PLFS_Labour_Market_Indicators.csv
+    ├── PLFS_Education.csv
+    ├── PLFSData_State.csv
+    ├── PLFSData_State_Education.csv
+    ├── Enrollmentstatemanagfementtype.csv
+    ├── Teachersstatemanagfementtype.csv
+    └── schoolstatemanagfementtype.csv
 ```
 
-`warehouse/ref/state_name_map.csv` is also not committed; `build_duckdb.py` writes it.
+The names must match exactly, including capitals and the spelling `managfement` in the three school files.
+Nothing else needs to be copied: the database, the app's Parquet files and `warehouse/ref/state_name_map.csv`
+are all built from these CSVs by the commands below.
 
 ## Quick start
 
 ```sh
+git clone git@github.com:tvganesh/rai.git && cd rai
+mkdir -p processed                                # then copy the 7 CSVs into it (see Data above)
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
-.venv/bin/python warehouse/build_duckdb.py        # build warehouse/rai.duckdb (~3 s, runs 36 checks)
+.venv/bin/python warehouse/build_duckdb.py        # build warehouse/rai.duckdb (~3 s, runs 37 checks)
 .venv/bin/python query_builder/export_data.py     # export Parquet files for the app
 .venv/bin/python query_builder/server.py          # open the question builder at http://127.0.0.1:8765
 ```
@@ -38,7 +48,7 @@ Open `docs/RAI_Data_Catalog.html` in a browser for the data catalog.
 
 Optional, to type questions in plain English: install [Ollama](https://ollama.com) and run
 `ollama pull gemma4:26b`. It runs on your machine, with no API key. Claude can be used instead
-(see `query_builder/README.md`).
+(copy `.env.example` to `.env` and fill it in; see `query_builder/README.md`). `.env` is never committed.
 
 Tests: `.venv/bin/pip install -r requirements-dev.txt` once, then `.venv/bin/python -m pytest`.
 Each folder's README has the details.
